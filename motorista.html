@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1b33">
+<meta name="robots" content="noindex,nofollow">
+<title>Casarão Entregas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap">
+<style>
+/* App do MOTORISTA (André 30/11: "quero um só para os motoristas, mais fácil, só que profissional").
+   Projeto ENTREGA (02_PROJETOS/ENTREGA): carga -> destino -> conferência -> finalizar -> aviso #ENT.
+   Base = entrega.bin (só cargas + itens, ~100 KB), cifrada com a chave do Scanner (só no #k= do link, nunca no GitHub). */
+:root {
+  --topo: #0f1b33; --topo-2: #1a2a4d; --destaque: #1f6feb; --destaque-txt: #ffffff;
+  --fundo: #f3f5f9; --cartao: #ffffff; --txt: #121a2b; --suave: #5d6880; --linha: #dfe4ec;
+  --ok: #137a43; --ok-bg: #e2f4ea; --av: #8a5a00; --av-bg: #fff3d4; --no: #b3261e; --no-bg: #fbe8e6; --neutro-bg: #edf0f5;
+  --raio: 14px; --sombra: 0 1px 2px #0f1b3314, 0 4px 14px #0f1b330d;
+  --fonte: "Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --topo: #0a1224; --topo-2: #14203d; --destaque: #4c8dff; --fundo: #0c1324; --cartao: #151e33; --txt: #e8edf6; --suave: #9aa5bb;
+  --linha: #26314a; --ok: #6fdc9f; --ok-bg: #12301f; --av: #f0c463; --av-bg: #3a2e12; --no: #f2a097; --no-bg: #3a1a17; --neutro-bg: #1d2740;
+  --sombra: none; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --topo: #0a1224; --topo-2: #14203d; --destaque: #4c8dff; --fundo: #0c1324; --cartao: #151e33; --txt: #e8edf6; --suave: #9aa5bb;
+  --linha: #26314a; --ok: #6fdc9f; --ok-bg: #12301f; --av: #f0c463; --av-bg: #3a2e12; --no: #f2a097; --no-bg: #3a1a17; --neutro-bg: #1d2740;
+  --sombra: none; color-scheme: dark }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--fonte); background: var(--fundo); color: var(--txt); font-size: 16px; min-height: 100vh; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--destaque); outline-offset: 2px; }
+
+header { position: sticky; top: 0; z-index: 5; background: var(--topo); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px; }
+.barra { display: flex; align-items: center; gap: 12px; }
+.voltar { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #ffffff33; background: transparent; color: #fff; font-size: 20px; line-height: 1; }
+.tit { min-width: 0; flex: 1; }
+.tit small { display: block; font-size: 12px; opacity: .7; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; }
+.tit b { display: block; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.passos { display: flex; gap: 6px; margin-top: 12px; }
+.passos i { flex: 1; height: 4px; border-radius: 4px; background: #ffffff2e; }
+.passos i.on { background: var(--destaque); }
+
+main { padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 120px); max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+h2 { font-size: 22px; margin: 4px 0 0; font-weight: 800; letter-spacing: -.01em; }
+.sub { margin: 0; color: var(--suave); font-size: 15px; }
+.busca { width: 100%; padding: 14px 16px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--cartao); font-size: 17px; }
+.lista { display: grid; gap: 10px; }
+.opcao { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 16px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--cartao); box-shadow: var(--sombra); min-height: 64px; }
+.opcao:active { transform: scale(.99); }
+.av { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--neutro-bg); color: var(--destaque); font-weight: 800; font-size: 16px; }
+.opcao .txt { min-width: 0; flex: 1; }
+.opcao .txt b { display: block; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.opcao .txt span { display: block; font-size: 14px; color: var(--suave); margin-top: 2px; }
+.seta { color: var(--suave); font-size: 22px; flex: none; }
+.chip { flex: none; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: var(--neutro-bg); color: var(--suave); white-space: nowrap; }
+.chip.ok { background: var(--ok-bg); color: var(--ok); } .chip.av { background: var(--av-bg); color: var(--av); } .chip.no { background: var(--no-bg); color: var(--no); }
+.vazio { text-align: center; color: var(--suave); padding: 32px 12px; }
+.resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.resumo div { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; }
+.resumo b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.resumo span { font-size: 12px; color: var(--suave); }
+
+/* conferência */
+.destino { background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; box-shadow: var(--sombra); }
+.destino b { font-size: 18px; display: block; } .destino span { color: var(--suave); font-size: 14px; }
+.camera { position: relative; border-radius: var(--raio); overflow: hidden; background: #000; aspect-ratio: 16 / 10; }
+.camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.camera .mira { position: absolute; left: 8%; right: 8%; top: 30%; height: 40%; border: 2px solid #fff; border-radius: 12px; box-shadow: 0 0 0 999px #0007; pointer-events: none; }
+.camera .fechar { position: absolute; right: 10px; top: 10px; padding: 8px 12px; border-radius: 10px; border: 0; background: #000a; color: #fff; font-weight: 600; font-size: 14px; }
+.lido { border-radius: var(--raio); padding: 12px 14px; font-weight: 600; border: 1px solid var(--linha); background: var(--cartao); }
+.lido.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.lido.no { background: var(--no-bg); color: var(--no); border-color: transparent; }
+.lido small { display: block; font-weight: 500; margin-top: 2px; }
+.item { background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; box-shadow: var(--sombra); }
+.item.flash { border-color: var(--destaque); box-shadow: 0 0 0 2px var(--destaque); }
+.item .l1 { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.item .nome { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.item .cod { font: 600 12px var(--mono); color: var(--suave); margin-top: 2px; }
+.tag { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--neutro-bg); color: var(--suave); letter-spacing: .02em; }
+.qtd { display: flex; align-items: center; gap: 8px; }
+.pm { flex: none; width: 52px; height: 52px; border-radius: 12px; border: 1px solid var(--linha); background: var(--fundo); font-size: 26px; font-weight: 700; line-height: 1; }
+.qtd input { flex: 1; min-width: 0; height: 52px; text-align: center; font: 700 24px var(--mono); border: 1px solid var(--linha); border-radius: 12px; background: var(--fundo); }
+.qtd input:disabled, .pm:disabled { opacity: .6; }
+.esperado { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--suave); }
+.completo { border: 0; background: none; color: var(--destaque); font-weight: 700; font-size: 14px; padding: 6px 0; }
+.motivo { width: 100%; min-width: 0; max-width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--linha); background: var(--cartao); font-size: 15px; }
+.fora { background: var(--no-bg); color: var(--no); border-radius: var(--raio); padding: 12px 14px; font-size: 14px; }
+.fora b { display: block; margin-bottom: 4px; }
+.digitar { display: flex; gap: 8px; }
+.digitar input { flex: 1; min-width: 0; padding: 14px; border-radius: 12px; border: 1px solid var(--linha); background: var(--cartao); font: 600 18px var(--mono); }
+.digitar button { padding: 0 18px; border-radius: 12px; border: 0; background: var(--topo-2); color: #fff; font-weight: 700; }
+
+/* rodapé fixo com a ação principal */
+.rodape { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px); background: linear-gradient(transparent, var(--fundo) 30%); }
+.rodape .in { max-width: 640px; margin: 0 auto; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.bt { white-space: nowrap; min-height: 56px; border-radius: var(--raio); border: 1px solid var(--linha); background: var(--cartao); font-weight: 700; font-size: 16px; padding: 0 14px; }
+.bt.pri { background: var(--destaque); color: var(--destaque-txt); border-color: transparent; box-shadow: 0 6px 18px #1f6feb40; }
+.bt.ok { background: var(--ok); color: #fff; border-color: transparent; }
+.bt.no { color: var(--no); border-color: var(--no); background: var(--cartao); }
+.bt.cheio { grid-column: 1 / -1; }
+.acoes { display: grid; gap: 8px; }
+
+/* finalizado */
+.fim { text-align: center; padding: 20px 8px 4px; }
+.fim .sel { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 12px; font-size: 36px; color: #fff; background: var(--ok); }
+.fim .sel.av { background: var(--av); } .fim .sel.no { background: var(--no); }
+.aviso { white-space: pre-wrap; font: 500 13px/1.5 var(--mono); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px; margin: 0; overflow-wrap: anywhere; }
+.zap { display: block; text-align: center; text-decoration: none; padding: 16px; border-radius: var(--raio); background: #25d366; color: #05301a; font-weight: 800; }
+.nota { font-size: 13px; color: var(--suave); text-align: center; margin: 0; }
+.erro { background: var(--no-bg); color: var(--no); border-radius: var(--raio); padding: 14px; font-weight: 600; }
+.carregando { text-align: center; color: var(--suave); padding: 48px 16px; }
+.sair { border: 0; background: none; color: var(--suave); text-decoration: underline; font-size: 14px; padding: 8px; justify-self: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="barra">
+    <button class="voltar" id="voltar" type="button" aria-label="Voltar" hidden>‹</button>
+    <div class="tit"><small id="sobre">Casarão Entregas</small><b id="titulo">Carregando…</b></div>
+  </div>
+  <div class="passos" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</header>
+<main id="tela"><p class="carregando">Carregando as cargas do dia…</p></main>
+<div class="rodape" id="rodape" hidden><div class="in" id="rodape-in"></div></div>
+
+<script>
+/* André 30/11: "os celulares dos motoristas são bem antigos" / não abriu no Motorola do Cleyton. Este bloco é ES5 de
+   propósito: completa o que falta em navegador antigo e, se o app não subir, mostra o motivo e o teste do celular. */
+(function () {
+  [Element.prototype, DocumentFragment.prototype].forEach(function (p) {
+    if (!p.append) p.append = function () { for (var i = 0; i < arguments.length; i++) { var n = arguments[i]; this.appendChild(typeof n === "object" ? n : document.createTextNode(String(n))); } };
+    if (!p.replaceChildren) p.replaceChildren = function () { while (this.firstChild) this.removeChild(this.firstChild); this.append.apply(this, arguments); };
+  });
+  window.__falhas = [];
+  window.addEventListener("error", function (e) { window.__falhas.push((e && e.message) || "erro"); });
+  setTimeout(function () {
+    if (window.__appOk) return;
+    var t = document.getElementById("tela"), d = [], ua = navigator.userAgent;
+    if (!(window.crypto && window.crypto.subtle)) d.push("sem criptografia (navegador antigo ou aberto fora do navegador)");
+    if (!window.fetch) d.push("navegador sem fetch (antigo)");
+    if (!window.Promise) d.push("navegador sem Promise (muito antigo)");
+    if (window.__falhas.length) d.push("erro: " + window.__falhas[0]);
+    var msg = "Este celular não abriu o app. " + (d.join("; ") || "Confira a internet e abra de novo pelo Chrome.") ;
+    t.innerHTML = "";
+    var p = document.createElement("div"); p.className = "erro"; p.textContent = msg; t.appendChild(p);
+    var a = document.createElement("a"); a.className = "zap";
+    a.href = "https://wa.me/5513996586016?text=" + encodeURIComponent("TESTE DO CELULAR - Casarão Entregas\nNÃO ABRIU\n" + msg + "\nAparelho: " + ua);
+    a.textContent = "Mandar o resultado para a Expedição"; t.appendChild(a);
+  }, 25000);
+})();
+</script>
+<script src="zxing.min.js" defer></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const soDig = s => String(s || "").replace(/\D/g, "");
+const fmt = v => Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const norm = s => String(s || "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const ler = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const agoraTxt = () => { const d = new Date(); return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+
+const EXPEDICAO_WHATSAPP = "";        // André 30/11: entregas confirmadas vão para o GRUPO de Entregas (o motorista escolhe o grupo)
+const EXPEDICAO_CONTATO = "5513996586016"; // André 30/11: contato da Expedição (resultado do teste do celular)
+// André 30/11: "entregas executadas a mensagem vai para o grupo cadastrado e os B.O.s, se falta alguma coisa, vai para a portaria"
+const PORTARIA_WHATSAPP = "5513996726443";
+const MOTIVOS = ["Faltou na carga", "Avaria", "Cliente recusou", "Sobrou no caminhão", "Outro"];
+const MOTIVOS_NAO = ["Cliente ausente", "Cliente recusou", "Sem acesso para descarga", "Outro"];
+// André 30/11: "uma aba final que sinalize que o motorista não conseguiu entregar pois o endereço estava errado"
+const PROBLEMAS_END = ["Rua não encontrada", "Número não existe", "Cliente não é deste endereço", "Bairro ou cidade errado", "Outro"];
+const ROT = { CONF: "Conferido", PARC: "Parcial", FALTA: "Falta", SOBRA: "Sobra", AC: "A conferir" };
+const COR = { CONF: "ok", PARC: "av", SOBRA: "av", FALTA: "no", AC: "" };
+
+// ---------- base: entrega.bin cifrada (publicar_github.base_entrega); a chave vem no #k= e fica só no celular ----------
+// D = { gerado, cargas: [[carga, cód. motorista, motorista, placa, montada, [[pedido, cliente, bairro, [[cod, descr, unid, qtd]]]]]],
+//       barras: {código de barras: codpro}, nomes: {codpro: descrição}, sem: [codpro sem código de barras] }
+let D = null;
+const CHAVE = (() => {
+  const m = location.hash.match(/[#&]k=([A-Za-z0-9_-]+)/);
+  let k = (m && m[1]) || (typeof CHAVE_ARQ === "string" ? CHAVE_ARQ : null);
+  try { if (k) localStorage.setItem("entrega-k", k); else k = localStorage.getItem("entrega-k"); } catch (e) {}
+  if (m) history.replaceState(null, "", location.pathname + location.search);
+  return k;
+})();
+async function baixarBase() {
+  if (!CHAVE || !(window.crypto && crypto.subtle)) return null;
+  // só cargas + itens (~100 KB), sem gzip; no arquivo consultável busca no GitHub (URL_SITE), no link é a mesma pasta
+  const r = await fetch((typeof URL_SITE === "string" ? URL_SITE : "") + "entrega.bin?v=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) return null;
+  const buf = new Uint8Array(await r.arrayBuffer());
+  const b64 = CHAVE.replace(/-/g, "+").replace(/_/g, "/");
+  const raw = Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+  const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const z = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, k, buf.slice(12));
+  return JSON.parse(new TextDecoder().decode(z));
+}
+async function carregar() {
+  try {
+    const b = await Promise.race([baixarBase(), new Promise(ok => setTimeout(() => ok(null), 15000))]);
+    if (b) { D = b; try { localStorage.setItem("entrega-base", JSON.stringify(b)); } catch (e) {} }
+  } catch (e) {}
+  if (!D) D = ler("entrega-base");                          // sem sinal: última base guardada no celular
+  // André 30/11 ("quero o arquivo consultável, não PDF"): o arquivo traz as cargas do momento em que foi gerado
+  if (typeof BASE_ARQ === "object" && BASE_ARQ && (!D || String(BASE_ARQ.gerado).split(" ")[0].split("/").reverse().join("") + String(BASE_ARQ.gerado).split(" ")[1]
+      > String(D.gerado).split(" ")[0].split("/").reverse().join("") + String(D.gerado).split(" ")[1])) D = BASE_ARQ;
+  window.__appOk = !!D;
+  if (!D) return erro(CHAVE ? "Não consegui baixar as cargas. Confira a internet e abra de novo." : "Abra o app pelo link que a Expedição mandou.");
+  D.nomes = D.nomes || {}; D.semSet = new Set(D.sem || []);
+  window.__appOk = true;
+  ir(estado().tela || "motorista");
+}
+
+// ---------- navegação ----------
+const estado = () => ler("entrega-escolha") || {};
+const salvar = o => gravar("entrega-escolha", Object.assign({}, estado(), o));
+const TELAS = { endereco: [3, telaEndereco], teste: [0, telaTeste], motorista: [0, telaMotorista], placa: [1, telaPlaca], carga: [1, telaCarga], destinos: [2, telaDestinos], conferir: [3, telaConferir] };
+let telaAtual = "";
+function ir(t) {
+  pararCamera();
+  telaAtual = t; salvar({ tela: t });
+  const [passo, f] = TELAS[t] || TELAS.motorista;
+  document.querySelectorAll(".passos i").forEach((x, i) => x.classList.toggle("on", i <= passo));
+  $("rodape").hidden = true; $("rodape-in").replaceChildren();
+  $("voltar").hidden = t === "motorista";
+  $("tela").replaceChildren();
+  f();
+  scrollTo(0, 0);
+}
+$("voltar").addEventListener("click", () => {
+  const e = estado();
+  ir({ placa: "motorista", carga: e.placas > 1 ? "placa" : "motorista", destinos: e.cargas > 1 ? "carga" : e.placas > 1 ? "placa" : "motorista", conferir: "destinos", endereco: "conferir" }[telaAtual] || "motorista");
+});
+function cabeca(sobre, titulo) { $("sobre").textContent = sobre; $("titulo").textContent = titulo; }
+function erro(msg) { cabeca("Casarão Entregas", "Atenção"); $("tela").replaceChildren(el("div", "erro", msg)); }
+const iniciais = n => String(n || "?").replace(/[^A-Za-zÀ-ú ]/g, " ").trim().split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase() || "?";
+function opcao(av, titulo, sub, chip, chipCor, acao) {
+  const b = el("button", "opcao"); b.type = "button";
+  const a = el("span", "av", av);
+  const t = el("span", "txt"); t.append(el("b", "", titulo)); if (sub) t.append(el("span", "", sub));
+  b.append(a, t);
+  if (chip) b.append(el("span", "chip " + (chipCor || ""), chip));
+  b.append(el("span", "seta", "›"));
+  b.addEventListener("click", acao);
+  return b;
+}
+const minhas = () => { const e = estado(); return D.cargas.filter(c => c[1] === e.m && c[3] === e.p); };
+
+// 1) quem está dirigindo
+function telaMotorista() {
+  cabeca("Passo 1 de 4", "Quem está dirigindo?");
+  const mots = new Map();
+  D.cargas.forEach(c => { const m = mots.get(c[1]) || { nome: c[2] || "Código " + c[1], n: 0 }; m.n++; mots.set(c[1], m); });
+  const t = $("tela");
+  t.append(el("p", "sub", "Toque no seu nome ou procure pelo pedido, pela carga ou pelo nome do cliente."));
+  const busca = el("input", "busca"); busca.type = "search"; busca.placeholder = "Motorista, cliente, pedido ou carga";
+  busca.setAttribute("aria-label", "Procurar motorista, cliente, pedido ou carga");
+  const lista = el("div", "lista");
+  // André 30/11: "consultar por pedido também na primeira aba" / "ou nome do cliente também" -> leva direto à entrega
+  const opPedido = (c, p) => {
+    const r = ler(chaveReg(c[0], p[0])) || {};
+    const chip = r.status === "OK" ? ["Entregue", "ok"] : r.status === "DIV" ? ["Com divergência", "av"] : r.status === "NAO" ? ["Não entregue", "no"] : r.status === "END" ? ["Endereço errado", "no"] : ["", ""];
+    return opcao("P", (p[1] || "Cliente") + " · pedido " + p[0], "Carga " + c[0] + " · " + c[2] + " · " + c[3] + (p[2] ? " · " + p[2] : ""), chip[0], chip[1],
+      () => { salvar({ m: c[1], p: c[3], c: c[0], ped: p[0], placas: 1, cargas: 1 }); ir("conferir"); });
+  };
+  const desenhar = () => {
+    lista.replaceChildren();
+    const q = norm(busca.value).trim(), d = soDig(busca.value);
+    if (d.length >= 3 && d === busca.value.trim()) {                        // número: pedido ou carga
+      D.cargas.forEach(c => {
+        if (c[0].includes(d)) lista.append(opcao("#", "Carga " + c[0], c[2] + " · " + c[3] + " · " + c[5].length + (c[5].length === 1 ? " entrega" : " entregas"), "", "",
+          () => { salvar({ m: c[1], p: c[3], c: c[0], placas: 1, cargas: 1 }); ir("destinos"); }));
+        c[5].forEach(p => { if (p[0].includes(d)) lista.append(opPedido(c, p)); });
+      });
+      if (!lista.children.length) lista.append(el("p", "vazio", "Nenhum pedido ou carga com o número " + d + " nas cargas de hoje."));
+      return;
+    }
+    Array.from(mots).filter(([, m]) => norm(m.nome).includes(q)).sort((a, b) => a[1].nome.localeCompare(b[1].nome)).forEach(([k, m]) =>
+      lista.append(opcao(iniciais(m.nome), m.nome, m.n + (m.n === 1 ? " carga" : " cargas") + " · código " + k, "", "", () => escolherMotorista(k))));
+    if (q.length >= 3) {                                                     // texto: também nome do cliente
+      const pal = q.split(/\s+/).filter(Boolean), clientes = [];
+      D.cargas.forEach(c => c[5].forEach(p => { if (pal.every(w => norm(p[1]).includes(w))) clientes.push([c, p]); }));
+      if (clientes.length) {
+        lista.append(el("p", "sub", clientes.length === 1 ? "Cliente encontrado:" : clientes.length + " entregas para clientes com esse nome:"));
+        clientes.slice(0, 30).forEach(([c, p]) => lista.append(opPedido(c, p)));
+      }
+    }
+    if (!lista.children.length) lista.append(el("p", "vazio", "Nenhum motorista ou cliente com esse nome nas cargas de hoje."));
+  };
+  busca.addEventListener("input", desenhar);
+  const tst = el("button", "sair", "Testar este celular"); tst.type = "button"; tst.addEventListener("click", () => ir("teste"));
+  t.append(busca, lista, tst); desenhar();
+  if (!D.cargas.length) t.replaceChildren(el("p", "vazio", "Nenhuma carga montada na base de " + D.gerado + "."));
+}
+function escolherMotorista(m) {
+  const placas = Array.from(new Set(D.cargas.filter(c => c[1] === m).map(c => c[3])));
+  salvar({ m, placas: placas.length, p: placas.length === 1 ? placas[0] : "" });
+  placas.length === 1 ? escolherPlaca(placas[0]) : ir("placa");
+}
+// endereço errado: tela final própria -> não entregue com o problema do endereço (status END no aviso #ENT)
+function telaEndereco() {
+  const c = cargaAtual(), p = pedAtual();
+  if (!c || !p) return ir("destinos");
+  if (reg().fim) return ir("conferir");
+  cabeca("Pedido " + p[0], "Endereço errado");
+  const t = $("tela");
+  const d = el("div", "destino"); d.append(el("b", "", p[1] || "Cliente"), el("span", "", "Endereço do pedido: " + (p[2] || "bairro não informado") + " · Pedido " + p[0]));
+  let escolha = "";
+  const lista = el("div", "lista");
+  PROBLEMAS_END.forEach(x => {
+    const b = el("button", "opcao"); b.type = "button"; b.setAttribute("aria-pressed", "false");
+    const ic = el("span", "av", "○"), tx = el("span", "txt"); tx.append(el("b", "", x)); b.append(ic, tx);
+    b.addEventListener("click", () => {
+      escolha = x;
+      lista.querySelectorAll(".opcao").forEach(o => { o.setAttribute("aria-pressed", String(o === b)); o.querySelector(".av").textContent = o === b ? "●" : "○"; o.style.borderColor = o === b ? "var(--no)" : ""; });
+    });
+    lista.append(b);
+  });
+  const obs = el("textarea", "motivo"); obs.rows = 3; obs.placeholder = "O que você encontrou no local? (opcional)";
+  obs.setAttribute("aria-label", "Observação sobre o endereço");
+  const aviso = el("p", "nota", "");
+  t.append(d, el("h2", "", "O que estava errado?"), el("p", "sub", "A entrega fica como NÃO REALIZADA e o B.O. vai para a Portaria."), lista, obs, aviso);
+  const rod = $("rodape-in");
+  const volta = el("button", "bt", "Voltar"); volta.type = "button"; volta.addEventListener("click", () => ir("conferir"));
+  const ok = el("button", "bt pri", "Confirmar"); ok.type = "button"; ok.style.background = "var(--no)";
+  ok.addEventListener("click", () => {
+    if (!escolha) { aviso.textContent = "Toque no que estava errado no endereço."; aviso.style.color = "var(--no)"; return; }
+    finalizar(true, escolha + (obs.value.trim() ? " – " + obs.value.trim() : ""));
+  });
+  rod.append(volta, ok); $("rodape").hidden = false;
+}
+
+// teste do celular (André 30/11: "teríamos que validar o celular de todos") -> resultado vai para a Expedição
+function telaTeste() {
+  cabeca("Casarão Entregas", "Teste do celular");
+  const t = $("tela"), itens = [];
+  const linha = (ok, nome, det) => { itens.push([ok, nome, det]); };
+  let ls = false; try { localStorage.setItem("entrega-t", "1"); ls = localStorage.getItem("entrega-t") === "1"; } catch (e) {}
+  linha(!!(window.crypto && crypto.subtle), "Segurança (criptografia)", "");
+  linha(ls, "Memória do app (salvar conferência)", "");
+  linha(!!(D && D.cargas), "Cargas do dia baixadas", D ? D.cargas.length + " cargas · base de " + D.gerado : "");
+  linha(!!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), "Câmera disponível no navegador", "");
+  linha("BarcodeDetector" in window || !!window.ZXing, "Leitor de código de barras", "BarcodeDetector" in window ? "leitor do Android" : window.ZXing ? "leitor ZXing" : "");
+  const box = el("div", "lista");
+  const desenhar = () => {
+    box.replaceChildren();
+    itens.forEach(([ok, nome, det]) => {
+      const d = el("div", "opcao"); d.append(el("span", "av", ok ? "✓" : "✕")); const tx = el("span", "txt"); tx.append(el("b", "", nome)); if (det) tx.append(el("span", "", det)); d.append(tx);
+      d.querySelector(".av").style.color = ok ? "var(--ok)" : "var(--no)"; box.append(d);
+    });
+  };
+  desenhar();
+  const camOk = el("button", "bt", "Testar a câmera agora"); camOk.type = "button";
+  camOk.addEventListener("click", () => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } })
+    .then(f => { f.getTracks().forEach(x => x.stop()); itens.push([true, "Câmera abriu", ""]); desenhar(); camOk.hidden = true; })
+    .catch(e => { itens.push([false, "Câmera não abriu", String(e && e.name || e)]); desenhar(); }));
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) camOk.hidden = true;
+  const aprovado = () => itens.every(x => x[0]);
+  const zap = el("a", "zap", "Mandar o resultado para a Expedição");
+  zap.addEventListener("click", () => {
+    const e = estado(), nome = e.m ? ((D.cargas.find(c => c[1] === e.m) || [])[2] || e.m) : "(motorista não escolhido)";
+    zap.href = "https://wa.me/" + EXPEDICAO_CONTATO + "?text=" + encodeURIComponent("TESTE DO CELULAR - Casarão Entregas\n" + (aprovado() ? "APROVADO ✓" : "COM PROBLEMA ✕")
+      + "\nMotorista: " + nome + "\n" + itens.map(x => (x[0] ? "✓ " : "✕ ") + x[1] + (x[2] ? " (" + x[2] + ")" : "")).join("\n") + "\nAparelho: " + navigator.userAgent);
+  });
+  t.append(el("h2", "", "Este celular serve para o app?"), el("p", "sub", "Toque em Testar a câmera e depois mande o resultado para a Expedição."), box, camOk, zap);
+}
+
+// 2) caminhão e carga
+function telaPlaca() {
+  const e = estado(), nome = (D.cargas.find(c => c[1] === e.m) || [])[2] || "";
+  cabeca(nome, "Qual caminhão?");
+  const lista = el("div", "lista");
+  Array.from(new Set(D.cargas.filter(c => c[1] === e.m).map(c => c[3]))).sort().forEach(p =>
+    lista.append(opcao("🚚", p || "Sem placa", D.cargas.filter(c => c[1] === e.m && c[3] === p).length + " carga(s)", "", "", () => escolherPlaca(p))));
+  $("tela").append(el("p", "sub", "Confira a placa do caminhão que você está dirigindo."), lista);
+}
+function escolherPlaca(p) {
+  salvar({ p });
+  const cs = minhas();
+  salvar({ cargas: cs.length });
+  if (cs.length === 1) { salvar({ c: cs[0][0] }); ir("destinos"); } else ir("carga");
+}
+function telaCarga() {
+  const e = estado();
+  cabeca(e.p, "Qual carga?");
+  const lista = el("div", "lista");
+  minhas().forEach(c => {
+    const fe = c[5].filter(p => (ler(chaveReg(c[0], p[0])) || {}).fim).length;
+    lista.append(opcao("#", "Carga " + c[0], "Montada " + (c[4] || "—") + " · " + c[5].length + (c[5].length === 1 ? " entrega" : " entregas"),
+      fe === c[5].length ? "Concluída" : fe ? fe + " de " + c[5].length : "", fe === c[5].length ? "ok" : "", () => { salvar({ c: c[0] }); ir("destinos"); }));
+  });
+  $("tela").append(el("p", "sub", "Escolha a carga que está no caminhão."), lista);
+}
+// 3) entregas da carga
+const chaveReg = (c, p) => "entrega-reg-" + c + "-" + p;
+const cargaAtual = () => { const e = estado(); return D.cargas.find(c => c[0] === e.c && c[1] === e.m && c[3] === e.p); };
+function telaDestinos() {
+  const c = cargaAtual();
+  if (!c) return ir("motorista");
+  cabeca(c[2] + " · " + c[3], "Carga " + c[0]);
+  const regs = c[5].map(p => ler(chaveReg(c[0], p[0])) || {});
+  const fe = regs.filter(r => r.fim && r.status !== "NAO").length, nao = regs.filter(r => r.status === "NAO").length;
+  const res = el("div", "resumo");
+  [[c[5].length, "entregas"], [fe, "finalizadas"], [c[5].length - fe - nao, "faltam"]].forEach(([n, t]) => { const d = el("div"); d.append(el("b", "", n), el("span", "", t)); res.append(d); });
+  const lista = el("div", "lista");
+  c[5].forEach((p, i) => {
+    const r = regs[i];
+    const chip = r.status === "OK" ? ["Entregue", "ok"] : r.status === "DIV" ? ["Com divergência", "av"] : r.status === "NAO" ? ["Não entregue", "no"] : r.status === "END" ? ["Endereço errado", "no"]
+      : r.q && Object.keys(r.q).length ? ["Conferindo", ""] : ["", ""];
+    lista.append(opcao(String(i + 1), p[1] || "Cliente", (p[2] ? p[2] + " · " : "") + "Pedido " + p[0] + " · " + p[3].length + (p[3].length === 1 ? " item" : " itens"),
+      chip[0], chip[1], () => { salvar({ ped: p[0] }); ir("conferir"); }));
+  });
+  $("tela").append(res, el("p", "sub", "Toque na entrega que você vai descarregar."), lista);
+}
+
+// 4) conferência
+const pedAtual = () => { const c = cargaAtual(), e = estado(); return c && c[5].find(p => p[0] === e.ped); };
+function reg() { const c = cargaAtual(), p = pedAtual(); const r = ler(chaveReg(c[0], p[0])) || {}; r.q = r.q || {}; r.modo = r.modo || {}; r.m = r.m || {}; r.fora = r.fora || {}; return r; }
+const gravarReg = r => { const c = cargaAtual(), p = pedAtual(); gravar(chaveReg(c[0], p[0]), r); };
+function statusItem(q, esp, fim) {
+  if (q == null) return fim ? "FALTA" : "AC";
+  if (Math.abs(q - esp) < 0.001) return "CONF";
+  if (q <= 0) return "FALTA";
+  return q < esp ? "PARC" : "SOBRA";
+}
+let ITENS = new Map(), ULT = { num: "", t: 0 };
+function telaConferir() {
+  const c = cargaAtual(), p = pedAtual();
+  if (!c || !p) return ir("destinos");
+  const r = reg();
+  cabeca("Pedido " + p[0], p[1] || "Cliente");
+  if (r.fim) return telaFinalizado(c, p, r);
+  const t = $("tela");
+  const d = el("div", "destino"); d.append(el("b", "", p[1] || "Cliente"), el("span", "", (p[2] ? p[2] + " · " : "") + "Pedido " + p[0] + " · carga " + c[0]));
+  const cam = el("div", "camera"); cam.id = "camera"; cam.hidden = true;
+  const v = el("video"); v.id = "video"; v.playsInline = true; v.muted = true; v.setAttribute("playsinline", "");
+  const fx = el("button", "fechar", "Fechar câmera"); fx.type = "button"; fx.addEventListener("click", pararCamera);
+  cam.append(v, el("span", "mira"), fx);
+  const lido = el("div", "lido"); lido.id = "lido"; lido.hidden = true;
+  t.append(d, cam, lido);
+  ITENS = new Map();
+  p[3].forEach(it => t.append(cartaoItem(it, r)));
+  const fora = el("div", "fora"); fora.id = "fora"; t.append(fora); desenharFora(r);
+  const dig = el("form", "digitar"); dig.autocomplete = "off";
+  const di = el("input"); di.inputMode = "numeric"; di.placeholder = "Digitar código"; di.setAttribute("aria-label", "Digitar código do item");
+  const db = el("button", "", "OK"); db.type = "submit";
+  dig.append(di, db);
+  dig.addEventListener("submit", e => { e.preventDefault(); if (di.value.trim()) lerCodigo(di.value.trim(), true); di.value = ""; di.blur(); });
+  const acoes = el("div", "acoes");
+  const fin = el("button", "bt ok", "Finalizar entrega"); fin.type = "button"; fin.addEventListener("click", () => finalizar(false));
+  const motNao = el("select", "motivo"); motNao.id = "mot-nao"; motNao.hidden = true;
+  motNao.append(el("option", "", "Por que não foi entregue?")); motNao.firstChild.value = "";
+  MOTIVOS_NAO.forEach(x => motNao.append(el("option", "", x)));
+  const nao = el("button", "bt no", "Não foi entregue"); nao.type = "button"; nao.addEventListener("click", () => finalizar(true));
+  const end = el("button", "bt no", "Endereço errado"); end.type = "button"; end.addEventListener("click", () => ir("endereco"));
+  acoes.append(fin, end, motNao, nao);
+  t.append(el("p", "sub", "Código ilegível ou sem etiqueta? Digite o código:"), dig, acoes);
+  const rod = $("rodape-in");
+  const cmp = el("button", "bt", "Tudo certo"); cmp.type = "button";
+  cmp.addEventListener("click", () => { if (confirm("Marcar TODOS os itens com a quantidade completa?")) ITENS.forEach(x => x.definir(x.it[3], "M")); });
+  const esc = el("button", "bt pri", "Escanear item"); esc.type = "button"; esc.id = "bt-escanear";
+  esc.addEventListener("click", () => cameraLigada ? pararCamera() : ligarCamera());
+  rod.append(cmp, esc); $("rodape").hidden = false;
+}
+function cartaoItem(it, r) {
+  const box = el("div", "item");
+  const l1 = el("div", "l1"), nm = el("div");
+  nm.append(el("div", "nome", it[1]), el("div", "cod", "Cód. " + it[0]));
+  const sem = D.semSet.has(it[0]);
+  if (sem) nm.append(el("span", "tag", "Sem código de barras"));
+  const chip = el("span", "chip");
+  l1.append(nm, chip);
+  const q = el("div", "qtd");
+  const menos = el("button", "pm", "−"); menos.type = "button"; menos.setAttribute("aria-label", "Menos um");
+  const inp = el("input"); inp.type = "number"; inp.inputMode = "decimal"; inp.min = "0"; inp.step = "any"; inp.placeholder = "0";
+  inp.setAttribute("aria-label", "Quantidade descarregada de " + it[1]);
+  const mais = el("button", "pm", "+"); mais.type = "button"; mais.setAttribute("aria-label", "Mais um");
+  q.append(menos, inp, mais);
+  const esp = el("div", "esperado");
+  const et = el("span", "", "Na carga: " + fmt(it[3]) + " " + (it[2] || ""));
+  const cmp = el("button", "completo", "Completo"); cmp.type = "button";
+  esp.append(et, cmp);
+  const mot = el("select", "motivo");
+  mot.append(el("option", "", "Motivo da diferença (opcional)")); mot.firstChild.value = "";
+  MOTIVOS.forEach(x => { const o = el("option", "", x); if (r.m[it[0]] === x) o.selected = true; mot.append(o); });
+  if (r.q[it[0]] != null) inp.value = r.q[it[0]];
+  const pintar = () => {
+    const v = inp.value === "" ? null : Number(inp.value), st = statusItem(v, it[3], false);
+    chip.className = "chip " + COR[st]; chip.textContent = ROT[st];
+    mot.hidden = st === "CONF" || st === "AC";
+  };
+  const definir = (valor, modo) => {
+    const s = reg();
+    if (s.fim) return;
+    if (valor == null || valor === "" || isNaN(valor)) { inp.value = ""; delete s.q[it[0]]; delete s.modo[it[0]]; }
+    else { const n = Math.max(0, Math.round(Number(valor) * 100) / 100); inp.value = n; s.q[it[0]] = n; s.modo[it[0]] = modo === "L" || s.modo[it[0]] === "L" ? "L" : "M"; }
+    if (mot.value) s.m[it[0]] = mot.value; else delete s.m[it[0]];
+    gravarReg(s); pintar();
+  };
+  menos.addEventListener("click", () => definir(inp.value === "" ? null : Math.max(0, Number(inp.value) - 1), "M"));
+  mais.addEventListener("click", () => definir(Number(inp.value || 0) + 1, "M"));
+  inp.addEventListener("change", () => definir(inp.value === "" ? null : Number(inp.value), "M"));
+  cmp.addEventListener("click", () => definir(it[3], "M"));
+  mot.addEventListener("change", () => definir(inp.value === "" ? null : Number(inp.value)));
+  box.append(l1, q, esp, mot); pintar();
+  ITENS.set(it[0], { it, box, inp, definir });
+  return box;
+}
+function desenharFora(r) {
+  const f = $("fora"); if (!f) return;
+  f.replaceChildren();
+  const ks = Object.keys(r.fora);
+  f.hidden = !ks.length;
+  if (!ks.length) return;
+  f.append(el("b", "", "Item fora da carga (não é deste pedido)"));
+  ks.forEach(k => f.append(el("div", "", (D.nomes[k] || "Código " + k) + " – " + fmt(r.fora[k]))));
+}
+// leitura: código de barras -> codpro (EAN, caixa DUN-14, GS1-128 da caixa de piso) ou código interno digitado
+function eanDaCaixa(d) {
+  if (d.length !== 14) return "";
+  const b = d.slice(1, 13); let s = 0;
+  for (let i = 0; i < 12; i++) s += Number(b[i]) * (i % 2 ? 3 : 1);
+  return b + ((10 - (s % 10)) % 10);
+}
+function codproDe(txt) {
+  let d = soDig(txt);
+  if (!d) return "";
+  if (d.length > 14 && /^0[12]/.test(d)) d = d.slice(2, 16);
+  if (d.length >= 8) return D.barras[d] || D.barras[d.replace(/^0+/, "")] || D.barras["0" + d] || D.barras[eanDaCaixa(d)] || "";
+  const p = pedAtual(), alvo = p && p[3].find(i => Number(i[0]) === Number(d));
+  return alvo ? alvo[0] : d.padStart(5, "0");
+}
+function lerCodigo(txt, manual) {
+  const num = soDig(txt) || txt, agora = Date.now();
+  if (!manual && num === ULT.num && agora - ULT.t < 1500) return;       // mesma caixa parada na frente da câmera
+  ULT = { num, t: agora };
+  const s = reg(); if (s.fim) return;
+  const cod = codproDe(num), x = ITENS.get(cod), lido = $("lido");
+  lido.hidden = false;
+  try { navigator.vibrate && navigator.vibrate(x ? 80 : [80, 80, 80]); } catch (e) {}
+  if (!x) {                                                                  // regra: fora da carga é sinalizado na hora
+    const k = cod || num;
+    s.fora[k] = (s.fora[k] || 0) + 1; gravarReg(s); desenharFora(s);
+    lido.className = "lido no"; lido.replaceChildren(el("span", "", "Item fora da carga"), el("small", "", (D.nomes[cod] || "Código " + num) + " não é deste pedido. Não descarregue."));
+    return;
+  }
+  x.definir(Number(x.inp.value || 0) + 1, manual ? "M" : "L");
+  const q = Number(x.inp.value), esp = x.it[3];
+  lido.className = "lido ok";
+  lido.replaceChildren(el("span", "", x.it[1]), el("small", "", "Conferido " + fmt(q) + " de " + fmt(esp) + (q > esp ? " · SOBRA " + fmt(q - esp) : q < esp ? " · faltam " + fmt(esp - q) : " · completo ✓")));
+  ITENS.forEach(o => o.box.classList.remove("flash"));
+  x.box.classList.add("flash");
+  if (!cameraLigada) x.box.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+// câmera ao vivo: BarcodeDetector (Android) ou ZXing quadro a quadro (iPhone)
+let cameraLigada = false, fluxo = null, timer = 0;
+const AO_VIVO = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+function fotoBarras() {                                      // arquivo consultável: abre a câmera de foto e lê o código
+  let inp = $("foto-barras");
+  if (!inp) {
+    inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = "foto-barras";
+    inp.setAttribute("capture", "environment"); inp.style.display = "none"; document.body.appendChild(inp);
+    inp.addEventListener("change", async () => {
+      const f = inp.files && inp.files[0]; inp.value = "";
+      if (!f) return;
+      const lido = $("lido"); if (lido) { lido.hidden = false; lido.className = "lido"; lido.textContent = "Lendo o código da foto…"; }
+      let txt = "";
+      try { if ("BarcodeDetector" in window) { const r = await new BarcodeDetector().detect(await createImageBitmap(f)); if (r.length) txt = r[0].rawValue; } } catch (e) {}
+      if (!txt && window.ZXing) {
+        const url = URL.createObjectURL(f);
+        try { const h = new Map(); h.set(ZXing.DecodeHintType.TRY_HARDER, true); const r = await new ZXing.BrowserMultiFormatReader(h).decodeFromImageUrl(url); txt = r && r.getText(); } catch (e) {}
+        URL.revokeObjectURL(url);
+      }
+      if (txt) lerCodigo(txt, false);
+      else if (lido) { lido.className = "lido no"; lido.textContent = "Não consegui ler. Tire a foto mais perto das barras, com luz, ou use Digitar código."; }
+    });
+  }
+  inp.click();
+}
+async function ligarCamera() {
+  const cam = $("camera"), v = $("video"), bt = $("bt-escanear");
+  if (!AO_VIVO) return fotoBarras();
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { alert("Este navegador não libera a câmera. Use Digitar código."); return; }
+  try {
+    fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) { alert("A câmera não abriu. Libere a câmera para este site ou use Digitar código."); return; }
+  v.srcObject = fluxo; await v.play().catch(() => {});
+  cameraLigada = true; cam.hidden = false; bt.textContent = "Parar câmera"; bt.classList.remove("pri");
+  cam.scrollIntoView({ block: "start", behavior: "smooth" });
+  if ("BarcodeDetector" in window) {
+    const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] });
+    const ciclo = async () => {
+      if (!cameraLigada) return;
+      try { const r = await det.detect(v); if (r.length) lerCodigo((r.find(x => ITENS.has(codproDe(x.rawValue))) || r[0]).rawValue, false); } catch (e) {}
+      timer = setTimeout(ciclo, 80);
+    };
+    ciclo();
+  } else if (window.ZXing) {
+    const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    const mf = new ZXing.MultiFormatReader(); mf.setHints(hints);
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+    let n = 0;
+    const ciclo = () => {
+      if (!cameraLigada) return;
+      const vw = v.videoWidth, vh = v.videoHeight;
+      if (vw) {
+        const cheio = ++n % 4 === 0, sy = cheio ? 0 : Math.round(vh * .3), sh = cheio ? vh : Math.round(vh * .4), k = Math.min(1, 800 / vw);
+        c.width = Math.round(vw * k); c.height = Math.round(sh * k);
+        g.drawImage(v, 0, sy, vw, sh, 0, 0, c.width, c.height);
+        try { const r = mf.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))); if (r) lerCodigo(r.getText(), false); } catch (e) {}
+      }
+      timer = setTimeout(ciclo, 80);
+    };
+    ciclo();
+  } else { pararCamera(); alert("Leitor indisponível neste navegador. Use Digitar código."); }
+}
+function pararCamera() {
+  cameraLigada = false; clearTimeout(timer);
+  if (fluxo) { fluxo.getTracks().forEach(t => t.stop()); fluxo = null; }
+  const cam = $("camera"), bt = $("bt-escanear");
+  if (cam) cam.hidden = true;
+  if (bt) { bt.textContent = "Escanear item"; bt.classList.add("pri"); }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) pararCamera(); });
+
+// ---------- finalizar + aviso para a Expedição (linha #ENT para o robô registrar) ----------
+function finalizar(naoEntregue, endereco) {
+  const c = cargaAtual(), p = pedAtual(), r = reg(), motNao = $("mot-nao") || { value: "" };
+  if (endereco) motNao.value = "Endereço errado: " + endereco;
+  if (naoEntregue && !motNao.value) { motNao.hidden = false; motNao.focus(); motNao.scrollIntoView({ block: "center" }); return; }
+  const itens = p[3].map(i => ({ i, q: naoEntregue ? 0 : (r.q[i[0]] == null ? 0 : r.q[i[0]]), st: naoEntregue ? "FALTA" : statusItem(r.q[i[0]], i[3], true) }));
+  const conf = itens.filter(x => x.st === "CONF").length, divs = itens.filter(x => x.st !== "CONF"), fora = Object.keys(r.fora);
+  const pergunta = naoEntregue ? "Registrar que o pedido " + p[0] + " NÃO foi entregue?\nMotivo: " + motNao.value
+    : "Finalizar a entrega?\n\nConferidos: " + conf + " de " + itens.length + (divs.length + fora.length ? "\nCom diferença: " + (divs.length + fora.length) : "\nTudo certo");
+  if (!confirm(pergunta + "\n\nDepois de finalizar não dá para alterar.")) return;
+  pararCamera();
+  r.fim = agoraTxt();
+  r.status = endereco ? "END" : naoEntregue ? "NAO" : divs.length || fora.length ? "DIV" : "OK";
+  if (naoEntregue) r.nao = motNao.value;
+  const limpa = s => String(s || "").replace(/[|;:]/g, " ");
+  const manuais = p[3].filter(i => r.modo[i[0]] === "M").length;
+  const bo = naoEntregue || divs.length > 0 || fora.length > 0;          // B.O. = qualquer coisa que não bateu
+  const linhas = [(bo ? "*B.O. DE ENTREGA* – " : "") + (endereco ? "*NÃO REALIZADA – ENDEREÇO ERRADO*" : naoEntregue ? "*ENTREGA NÃO REALIZADA*" : bo ? "*FINALIZADA COM DIFERENÇA*" : "*ENTREGA FINALIZADA*"),
+    "Carga: " + c[0] + "   Pedido: " + p[0], "Motorista: " + c[2] + "   Placa: " + c[3],
+    "Destino: " + p[1] + (p[2] ? " (" + p[2] + ")" : ""),
+    "Vendedor: " + (p[5] || (p[4] ? "código " + p[4] : "não informado")) + "   Orçamento: " + p[0],
+    (naoEntregue ? "Registrada em: " : "Finalizada em: ") + r.fim];
+  if (naoEntregue) linhas.push("Motivo: " + r.nao);
+  else {
+    linhas.push("Itens conferidos: " + conf + " de " + itens.length + (manuais ? " (" + manuais + " na mão)" : ""));
+    const txt = divs.map(x => ROT[x.st].toUpperCase() + " " + x.i[0] + " " + x.i[1] + " (" + fmt(x.q) + " de " + fmt(x.i[3]) + ")" + (r.m[x.i[0]] ? " – " + r.m[x.i[0]] : ""))
+      .concat(fora.map(k => "FORA DA CARGA " + k + " " + (D.nomes[k] || "") + " (" + fmt(r.fora[k]) + ")"));
+    linhas.push("Divergências: " + (txt.length ? "" : "nenhuma"));
+    txt.forEach(x => linhas.push("• " + x));
+  }
+  // #ENT|1|carga|pedido|OK/DIV/NAO/END(endereço errado)|cód. motorista|placa|data hora|motivo não entregue|cód:qtd:esperado:status:L/M:motivo;...|fora cód:qtd;...
+  linhas.push("", "#ENT|1|" + [c[0], p[0], r.status, c[1], limpa(c[3]), r.fim, limpa(r.nao),
+    itens.map(x => [x.i[0], x.q, x.i[3], x.st, r.modo[x.i[0]] || "-", limpa(r.m[x.i[0]])].join(":")).join(";"),
+    fora.map(k => limpa(k) + ":" + r.fora[k]).join(";")].join("|"));
+  r.aviso = linhas.join("\n");
+  gravarReg(r);
+  ir("conferir");
+}
+function telaFinalizado(c, p, r) {
+  const t = $("tela");
+  const f = el("div", "fim");
+  f.append(el("div", "sel " + (r.status === "OK" ? "" : r.status === "DIV" ? "av" : "no"), r.status === "NAO" || r.status === "END" ? "✕" : r.status === "DIV" ? "!" : "✓"),
+    el("h2", "", r.status === "OK" ? "Entrega finalizada" : r.status === "DIV" ? "Finalizada com diferença" : r.status === "END" ? "Endereço errado" : "Não entregue"),
+    el("p", "sub", "Registrado em " + r.fim + ". Alteração só pela Expedição."));
+  t.append(f, el("pre", "aviso", (r.aviso || "").replace(/\n\n#ENT\|[\s\S]*$/, "")));
+  const bo = r.status !== "OK";
+  if (bo) {
+    const port = el("a", "zap", r.enviadoBo ? "Enviar o B.O. de novo para a Portaria" : "Enviar B.O. para a Portaria");
+    port.style.background = "var(--no)"; port.style.color = "#fff";
+    port.href = "https://wa.me/" + PORTARIA_WHATSAPP + "?text=" + encodeURIComponent(r.aviso || "");
+    port.addEventListener("click", () => { r.enviadoBo = true; gravarReg(r); });
+    t.append(port);
+    // André 01/12: pedido com problema também avisa o vendedor do orçamento, no WhatsApp dele (entrega OK não vai)
+    if (p[6]) {
+      const ven = el("a", "zap", (r.enviadoVend ? "Avisar de novo o vendedor " : "Avisar o vendedor ") + (p[5] || ""));
+      ven.style.background = "#8a5a00"; ven.style.color = "#fff";
+      ven.href = "https://wa.me/" + p[6] + "?text=" + encodeURIComponent((r.aviso || "").replace(/\n\n#ENT\|[\s\S]*$/, ""));
+      ven.addEventListener("click", () => { r.enviadoVend = true; gravarReg(r); });
+      t.append(ven);
+    }
+  }
+  if (r.status === "OK" || r.status === "DIV") {
+    const zap = el("a", "zap", r.enviado ? "Enviar de novo no grupo de Entregas" : "Enviar no grupo de Entregas");
+    zap.href = "https://wa.me/?text=" + encodeURIComponent(r.aviso || "");
+    zap.addEventListener("click", () => { r.enviado = true; gravarReg(r); });
+    t.append(zap);
+  }
+  t.append(el("p", "nota", bo ? "B.O. vai direto para a Portaria" + (p[6] ? " e para o vendedor." : ". Vendedor sem WhatsApp cadastrado: avise a Expedição.") + (r.status === "DIV" ? " A entrega também vai no grupo de Entregas: escolha o grupo." : "")
+    : "Toque no botão verde e escolha o grupo de Entregas."));
+  const rod = $("rodape-in");
+  const prox = el("button", "bt pri cheio", "Próxima entrega"); prox.type = "button";
+  prox.addEventListener("click", () => ir("destinos"));
+  rod.append(prox); $("rodape").hidden = false;
+}
+
+carregar();
+</script>
+</body>
+</html>
