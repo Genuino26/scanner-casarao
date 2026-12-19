@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1630">
+<meta name="robots" content="noindex,nofollow">
+<title>Scanner Casarão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: o mesmo da Consulta de Estoque — faixa azul fixa no topo, faixa do formulário, cartões em coluna.
+   Camada futurista: visor com cantos de mira, linha de varredura, dígitos em mono com brilho ciano. */
+:root {
+  --topo: #0e1630; --topo-2: #1f2a44; --topo-txt: #ffffff; --neon: #00a9c9; --neon-suave: #00a9c933;
+  --fundo: #eef2f6; --cartao: #ffffff; --txt: #182033; --suave: #5b6578; --linha: #dbe2ea;
+  --ok: #157a46; --ok-bg: #e3f5eb; --no: #b3261e; --no-bg: #fbe9e7; --warn: #8a5a00; --warn-bg: #fff4d6;
+  --mix: #4b5563; --mix-bg: #eceff3;
+  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --topo: #070b18; --topo-2: #111a33; --neon: #3ee0ff; --neon-suave: #3ee0ff26;
+  --fundo: #0b1020; --cartao: #131a2c; --txt: #e6ecf5; --suave: #98a3b8; --linha: #253049;
+  --ok: #6fdc9f; --ok-bg: #12301f; --no: #f2a097; --no-bg: #3a1a17; --warn: #f0c463; --warn-bg: #3a2e12;
+  --mix: #b5bfcf; --mix-bg: #1e2638; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --topo: #070b18; --topo-2: #111a33; --neon: #3ee0ff; --neon-suave: #3ee0ff26;
+  --fundo: #0b1020; --cartao: #131a2c; --txt: #e6ecf5; --suave: #98a3b8; --linha: #253049;
+  --ok: #6fdc9f; --ok-bg: #12301f; --no: #f2a097; --no-bg: #3a1a17; --warn: #f0c463; --warn-bg: #3a2e12;
+  --mix: #b5bfcf; --mix-bg: #1e2638; color-scheme: dark }
+* { box-sizing: border-box; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+img { max-width: 100%; }
+body { margin: 0; font-family: var(--body); background: var(--fundo); color: var(--txt); font-size: 15px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--topo); }
+.faixa { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 3; color: var(--topo-txt); padding-block: 14px 12px;
+  background:
+    linear-gradient(var(--neon-suave) 1px, transparent 1px) 0 0 / 100% 14px,
+    linear-gradient(120deg, var(--topo), var(--topo-2));
+  border-bottom: 1px solid var(--neon);
+  box-shadow: 0 1px 14px var(--neon-suave);
+}
+header .marca { display: flex; align-items: center; gap: 10px; }
+header .pulso { width: 9px; height: 9px; border-radius: 50%; background: var(--neon); box-shadow: 0 0 0 3px var(--neon-suave), 0 0 10px var(--neon); flex: none; }
+header h1 { font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: .06em; text-transform: uppercase; margin: 0; }
+header p { font-size: 12px; margin: 4px 0 0; opacity: .8; font-variant-numeric: tabular-nums; }
+
+.modos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding-block: 12px 0; background: var(--cartao); }
+.modo {
+  font: 600 13px var(--display); letter-spacing: .04em; text-transform: uppercase; padding: 10px 4px; border-radius: 8px;
+  border: 1px solid var(--linha); background: var(--fundo); color: var(--suave); cursor: pointer;
+}
+.modo[aria-selected="true"] { background: var(--topo-2); color: var(--topo-txt); border-color: var(--neon); box-shadow: inset 0 -2px 0 var(--neon); }
+
+.painel { background: var(--cartao); border-bottom: 1px solid var(--linha); padding-block: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.painel label.rot { font-size: 13px; color: var(--suave); }
+.campo { display: flex; gap: 8px; }
+.campo input {
+  flex: 1; min-width: 0; font: 500 22px var(--mono); padding: 12px; border: 2px solid var(--topo-2); border-radius: 10px;
+  background: var(--cartao); color: var(--txt); font-variant-numeric: tabular-nums;
+}
+.campo input::placeholder { font-family: var(--body); font-size: 16px; }
+button { font: inherit; font-weight: 700; border-radius: 10px; cursor: pointer; }
+.consultar { font: 700 15px var(--display); letter-spacing: .05em; text-transform: uppercase; padding: 0 16px; border: 0; background: var(--topo-2); color: var(--topo-txt); }
+button:focus-visible, input:focus-visible, .visor:focus-visible { outline: 3px solid var(--neon); outline-offset: 2px; }
+.dica { font-size: 12px; color: var(--suave); margin: 0; }
+
+/* visor de câmera: botão grande com cantos de mira e linha de varredura */
+.visor {
+  position: relative; display: grid; place-items: center; gap: 6px; min-height: 150px; padding: 18px; border-radius: 14px; cursor: pointer;
+  background: radial-gradient(ellipse at center, var(--topo-2), var(--topo)); color: var(--topo-txt); overflow: hidden; text-align: center;
+}
+.visor::before, .visor::after { content: ""; position: absolute; inset: 14px; pointer-events: none;
+  background:
+    linear-gradient(var(--neon), var(--neon)) left top / 26px 3px no-repeat,
+    linear-gradient(var(--neon), var(--neon)) left top / 3px 26px no-repeat,
+    linear-gradient(var(--neon), var(--neon)) right top / 26px 3px no-repeat,
+    linear-gradient(var(--neon), var(--neon)) right top / 3px 26px no-repeat,
+    linear-gradient(var(--neon), var(--neon)) left bottom / 26px 3px no-repeat,
+    linear-gradient(var(--neon), var(--neon)) left bottom / 3px 26px no-repeat,
+    linear-gradient(var(--neon), var(--neon)) right bottom / 26px 3px no-repeat,
+    linear-gradient(var(--neon), var(--neon)) right bottom / 3px 26px no-repeat; }
+.visor::after { background: linear-gradient(90deg, transparent, var(--neon), transparent) center / 100% 2px no-repeat; inset: 14px 30px; top: 50%; height: 2px; box-shadow: 0 0 12px var(--neon); }
+@media (prefers-reduced-motion: no-preference) { .visor::after { animation: varre 2.4s ease-in-out infinite; } }
+@keyframes varre { 0%, 100% { top: 22%; } 50% { top: 78%; } }
+.visor svg { width: 34px; height: 34px; color: var(--neon); }
+.visor strong { font: 700 18px var(--display); letter-spacing: .06em; text-transform: uppercase; position: relative; }
+.visor small { font-size: 12px; opacity: .8; position: relative; }
+.oculto-arq { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.previa { display: flex; gap: 12px; align-items: center; }
+.previa img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--linha); flex: none; }
+.estado { font-size: 14px; color: var(--suave); min-width: 0; }
+.estado.err { color: var(--no); font-weight: 600; }
+.estado.trab::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--neon); margin-right: 8px; vertical-align: middle; box-shadow: 0 0 8px var(--neon); }
+@media (prefers-reduced-motion: no-preference) { .estado.trab::before { animation: pisca 1s infinite; } }
+@keyframes pisca { 50% { opacity: .25; } }
+.leitura { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: var(--mix-bg); color: var(--txt); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+
+main { padding-block: 12px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.card { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 14px; position: relative; }
+.card.top { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 6px 20px var(--neon-suave); }
+.cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cod { font-size: 12px; color: var(--suave); letter-spacing: .08em; text-transform: uppercase; }
+.cod b { display: block; font: 700 30px/1.05 var(--mono); color: var(--txt); letter-spacing: .02em; font-variant-numeric: tabular-nums; text-transform: none; }
+.card.top .cod b { text-shadow: 0 0 14px var(--neon-suave); }
+.copiar { flex: none; font: 600 13px var(--body); padding: 8px 12px; border: 1px solid var(--linha); background: var(--fundo); color: var(--txt); }
+.nome { font-size: 16px; font-weight: 600; margin: 6px 0 10px; }
+.pill { display: inline-block; font: 700 11px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 4px 9px; border-radius: 6px; margin-bottom: 8px; }
+.s-L { background: var(--ok-bg); color: var(--ok); } .s-F { background: var(--no-bg); color: var(--no); }
+.s-E { background: var(--warn-bg); color: var(--warn); } .s-M, .s-x { background: var(--mix-bg); color: var(--mix); }
+.linha { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 5px 0; border-top: 1px solid var(--linha); }
+.linha span:first-child { color: var(--suave); flex: none; }
+.linha span:last-child { font-variant-numeric: tabular-nums; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.linha .mono { font-family: var(--mono); font-size: 13px; }
+.zap { display: block; margin-top: 10px; padding: 11px 14px; border-radius: 10px; background: #25d366; color: #06301a; font-weight: 700; font-size: 15px; text-align: center; text-decoration: none; }
+.zap.off { opacity: .45; }
+.reporte { margin-top: 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 8px 12px; }
+.reporte summary { cursor: pointer; font-weight: 700; color: #ffb74d; }
+.reporte select, .reporte input { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.25); color: inherit; font-size: 15px; }
+.reporte .rep-sis { margin-top: 8px; font-size: 14px; opacity: .85; }
+.motivo { font-size: 12px; color: var(--suave); margin-top: 8px; }
+.alerta { margin-top: 10px; background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
+.vazio { text-align: center; color: var(--suave); padding: 24px 8px; font-size: 15px; }
+.mais { font-size: 13px; color: var(--suave); text-align: center; }
+[hidden] { display: none !important; }
+header .topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sair { font: 600 12px var(--body); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--neon); background: transparent; color: var(--topo-txt); }
+.entrada { padding-block: 28px; display: grid; gap: 14px; max-width: 420px; margin: 0 auto; }
+.entrada h2 { font: 700 20px var(--display); letter-spacing: .05em; text-transform: uppercase; margin: 0; }
+.entrada p { margin: 0; color: var(--suave); font-size: 14px; }
+#pin { letter-spacing: .5em; text-align: center; }
+.carregando { text-align: center; color: var(--suave); padding: 32px 8px; }
+button.visor { width: 100%; border: 0; font: inherit; }
+.leitor { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-width: 100%; }
+.leitor video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.leitor .mira { position: absolute; left: 10%; right: 10%; top: 38%; height: 24%; border: 2px solid var(--neon); border-radius: 8px;
+  box-shadow: 0 0 0 999px #0008, 0 0 16px var(--neon); pointer-events: none; }
+.leitor .mira::after { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: var(--neon); box-shadow: 0 0 10px var(--neon); }
+@media (prefers-reduced-motion: no-preference) { .leitor .mira::after { animation: varre2 1.8s ease-in-out infinite; } }
+@keyframes varre2 { 0%, 100% { top: 15%; } 50% { top: 85%; } }
+.parar { position: absolute; right: 10px; bottom: 10px; font: 600 13px var(--body); padding: 8px 12px; border: 0; background: #000a; color: #fff; }
+.foto-alt { cursor: pointer; }
+/* etiqueta digital: um bloco por campo da etiqueta, opções como "caixinhas" de marcar */
+.etiqueta { display: grid; gap: 10px; border: 1px solid var(--neon); border-radius: 14px; padding: 14px;
+  background: linear-gradient(var(--neon-suave) 1px, transparent 1px) 0 0 / 100% 18px, var(--cartao); }
+.etq-cab { display: flex; justify-content: space-between; align-items: center; }
+.etq-cab strong { font: 700 17px var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.limpar { font: 600 13px var(--body); padding: 6px 12px; border: 1px solid var(--linha); background: var(--fundo); color: var(--txt); }
+#facetas { display: grid; gap: 12px; }
+.faceta { display: grid; gap: 6px; }
+.faceta > span { font: 600 11px var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--suave); }
+.opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.op { font: 600 14px var(--body); padding: 9px 12px; border-radius: 8px; border: 1px solid var(--linha); background: var(--fundo); color: var(--txt); cursor: pointer; }
+.op small { color: var(--suave); font-weight: 500; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.op[aria-pressed="true"] { background: var(--topo-2); color: var(--topo-txt); border-color: var(--neon); box-shadow: 0 0 10px var(--neon-suave); }
+.op[aria-pressed="true"] small { color: var(--topo-txt); opacity: .7; }
+.etq-conta { font: 600 14px var(--body); color: var(--neon); }
+.oferta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px;
+  background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+.oferta .of-tit { font: 700 11px var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.oferta b { font: 700 22px var(--mono); color: var(--txt); font-variant-numeric: tabular-nums; }
+.oferta s { font-size: 13px; color: var(--suave); }
+.oferta small { flex-basis: 100%; font-size: 12px; }
+.respostas { display: grid; gap: 6px; margin: 0 0 10px; }
+.resp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--linha); background: var(--fundo); }
+.resp .perg { font-size: 13px; color: var(--suave); flex: 1 1 auto; }
+.resp strong { font: 700 15px var(--display); letter-spacing: .06em; }
+.resp.sim strong { color: var(--ok); }
+.resp.nao strong { color: var(--suave); }
+.resp .valor { flex-basis: 100%; font: 700 24px var(--mono); color: var(--txt); font-variant-numeric: tabular-nums; }
+.resp s { font-size: 13px; color: var(--suave); }
+.resp small { flex-basis: 100%; font-size: 12px; color: var(--suave); }
+.resp.sim:first-child { background: var(--warn-bg); border-color: var(--warn); }
+.lotes { padding: 6px 0 8px; border-top: 1px solid var(--linha); display: grid; gap: 6px; }
+.lotes .tit { font-size: 14px; color: var(--suave); display: flex; justify-content: space-between; }
+.lotes .tit b { color: var(--txt); }
+.tab-lotes { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; align-items: baseline; }
+.tab-lotes .th { font: 600 10px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
+.tab-lotes .dir { text-align: right; }
+.tab-lotes .mono { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.tab-lotes b { color: var(--ok); }
+.lote-promo { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 3px 8px; text-align: left !important; }
+.filiais { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 6px 0 4px; border-top: 1px solid var(--linha); }
+.filiais .tit { grid-column: 1 / -1; font-size: 14px; color: var(--suave); display: flex; justify-content: space-between; }
+.filiais .tit b { color: var(--txt); font-variant-numeric: tabular-nums; }
+.fil { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.fil.zero { color: var(--suave); opacity: .6; }
+.fil.tem b { color: var(--ok); }
+</style>
+</head>
+<body>
+
+<header class="faixa">
+  <div class="topo">
+    <div class="marca"><span class="pulso" aria-hidden="true"></span><h1>Scanner Casarão</h1></div>
+    <button class="sair" type="button" id="sair" hidden>Sair</button>
+  </div>
+  <p id="base">Consulta interna da equipe Casarão</p>
+</header>
+
+<form id="entrada" class="entrada faixa" autocomplete="off" hidden>
+  <h2>Acesso da equipe</h2>
+  <p>Digite o PIN do Scanner. Ele fica salvo neste aparelho, então só é pedido uma vez.</p>
+  <div class="campo">
+    <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" aria-label="PIN de acesso" enterkeyhint="go">
+    <button class="consultar" type="submit">Entrar</button>
+  </div>
+  <p class="estado" id="estado-pin" role="status"></p>
+</form>
+
+<div id="carregando" class="carregando faixa" hidden>Carregando a base de produtos…</div>
+
+<div id="app" hidden>
+  <nav class="modos faixa" role="tablist" aria-label="Forma de consulta">
+    <button class="modo" role="tab" id="tab-digitar" aria-selected="true" aria-controls="p-digitar p-barras">Consultar</button>
+    <button class="modo" role="tab" id="tab-esap" aria-selected="false" aria-controls="p-esap">Etiqueta ESAP</button>
+  </nav>
+
+  <form id="p-digitar" class="painel faixa" role="tabpanel" aria-labelledby="tab-digitar" autocomplete="off">
+    <label class="rot" for="q">Código do produto, código de barras ou descrição</label>
+    <div class="campo">
+      <input id="q" type="search" placeholder="Ex.: 13284 ou 7891234567890" enterkeyhint="search">
+      <button class="consultar" type="submit">Buscar</button>
+    </div>
+    <p class="dica">Também aceita parte da descrição, como “tijolo baiano” ou “vitro 2fl 100x100”.</p>
+  </form>
+
+  <section id="p-barras" class="painel faixa" role="tabpanel" aria-labelledby="tab-digitar">
+    <button class="visor" type="button" id="ligar-leitor">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6v12M7 6v12M9.5 6v12M13 6v12M15 6v12M18 6v12M20 6v12"/></svg>
+      <strong>Ligar leitor de código de barras</strong>
+      <small>A câmera abre e lê sozinha. Só aponte para as barras.</small>
+    </button>
+    <div class="leitor" id="leitor" hidden>
+      <video id="video" playsinline muted autoplay></video>
+      <span class="mira" aria-hidden="true"></span>
+      <button type="button" class="parar" id="parar-leitor">Fechar câmera</button>
+    </div>
+    <div class="estado" id="estado-barras" role="status"></div>
+    <label class="dica foto-alt" for="foto-barras">A câmera não abriu? <u>Tirar uma foto das barras</u></label>
+    <input class="oculto-arq" type="file" id="foto-barras" accept="image/*" capture="environment">
+    <div class="previa" id="previa-barras" hidden><img id="mini-barras" alt="Foto do código de barras"></div>
+  </section>
+
+  <section id="p-esap" class="painel faixa" role="tabpanel" aria-labelledby="tab-esap" hidden>
+    <div class="etiqueta">
+      <div class="etq-cab">
+        <strong>Etiqueta ESAP</strong>
+        <button type="button" class="limpar" id="etq-limpar">Limpar</button>
+      </div>
+      <p class="dica">Olhe a etiqueta da embalagem e toque no que está marcado. A cada toque sobram só os produtos que batem.</p>
+      <div id="facetas"></div>
+      <div class="etq-conta" id="etq-conta" role="status"></div>
+    </div>
+    <label class="visor" for="foto-esap" tabindex="0" id="visor-esap" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <strong>Fotografar etiqueta ESAP</strong>
+      <small>Etiqueta inteira, com as marcações de caneta visíveis. Pode estar de cabeça para baixo.</small>
+    </label>
+    <input class="oculto-arq" type="file" id="foto-esap" accept="image/*" capture="environment">
+    <div class="previa" id="previa-esap" hidden><img id="mini-esap" alt="Foto da etiqueta ESAP"><div class="estado" id="estado-esap" role="status"></div></div>
+    <div class="leitura" id="leitura" hidden></div>
+    <p class="dica" id="dica-esap" hidden>Opção extra: a foto usa inteligência artificial e leva até 30 segundos.</p>
+  </section>
+
+  <main class="faixa" aria-live="polite">
+    <div id="resultado"></div>
+  </main>
+</div>
+
+<script src="zxing.min.js" defer></script>
+<script>
+const $ = id => document.getElementById(id);
+const SIT = { L: "De linha", F: "Fora de linha", E: "Encomenda", M: "Fora do mix" };
+const norm = s => String(s || "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const soDig = s => String(s || "").replace(/\D/g, "");
+const brl = v => v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const qtd = v => v == null ? "sem dado" : v.toLocaleString("pt-BR");
+
+// [codigo, descricao, marca, unidade, situacao, barras, estoque total, preco, comprador, estoque por filial]
+let P = [], porCod = new Map(), porBarras = new Map(), esapPorCod = new Map(), IDX = null, FILIAIS = [], COMPRADORES = {};
+const indice = () => IDX || (IDX = P.map(p => norm(p[1] + " " + p[2] + " " + p[0]).replace(/(\d+)\s*X\s*(\d+)/g, "$1X$2")));
+
+// ---------- acesso com PIN ----------
+const lerToken = () => { try { return localStorage.getItem("scanner-token") || ""; } catch { return ""; } };
+const gravarToken = t => { try { t ? localStorage.setItem("scanner-token", t) : localStorage.removeItem("scanner-token"); } catch {} };
+let TOKEN = lerToken();
+
+class SemAcesso extends Error {}
+let BASE_LOCAL = null, BASE_ARQUIVO = null;
+// André 30/11: chave no #k= do link (vem do arquivo do grupo; iPhone abre pelo link) -> guarda no celular e tira da barra
+const CHAVE_PAG = (() => {
+  const m = location.hash.match(/[#&]k=([A-Za-z0-9_-]+)/);
+  let k = m && m[1];
+  try { if (k) localStorage.setItem("scanner-k", k); else k = localStorage.getItem("scanner-k"); } catch {}
+  if (m) history.replaceState(null, "", location.pathname + location.search + location.hash.replace(/[#&]k=[A-Za-z0-9_-]+/, "").replace(/^&/, "#"));
+  return k;
+})();
+const BASE_CHEGOU = new Promise(ok => window.addEventListener("message", e => {
+  if (e.data && e.data.scannerBase) { BASE_ARQUIVO = e.data.scannerBase; ok(); }
+}));
+try { window.opener && window.opener.postMessage({ scannerPronto: true }, "*"); } catch {}
+const BASE_NET = baixarBase(CHAVE_PAG, "base.bin");
+async function chaveDaBase(b) {
+  try {
+    const enc = new TextEncoder(), h = async s => new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+    const F = b["/api/info"].gerado + "\n" + b["/api/produtos"].slice(0, 200).map(p => p[0] + "|" + p[1]).join("\n");
+    const id = [...(await h("scanner-id|" + F))].slice(0, 16).map(x => x.toString(16).padStart(2, "0")).join("");
+    const r = await fetch("chaves.json?v=" + Date.now(), { cache: "no-store" });
+    const w = r.ok && (await r.json())[id];
+    if (!w) return null;
+    const buf = Uint8Array.from(atob(w), c => c.charCodeAt(0));
+    const k = await crypto.subtle.importKey("raw", await h("scanner-k|" + F), "AES-GCM", false, ["decrypt"]);
+    const raw = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, k, buf.slice(12)));
+    return btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  } catch { return null; }
+}
+async function api(caminho, opcoes = {}) {
+  if (!BASE_LOCAL) {
+    let net = await Promise.race([BASE_NET, new Promise(ok => setTimeout(() => ok(null), 12000))]);
+    if (!net && window.opener) await Promise.race([BASE_CHEGOU, new Promise(ok => setTimeout(ok, 15000))]);
+    const arq = BASE_ARQUIVO;
+    if (!net && arq) {                                   // arquivo antigo, sem chave: destrava pela digital da base dele
+      const k2 = await chaveDaBase(arq);
+      if (k2) { try { localStorage.setItem("scanner-k", k2); } catch {} net = await baixarBase(k2, "base.bin"); }
+    }
+    BASE_LOCAL = net && (!arq || dataBase(net["/api/info"].gerado) >= dataBase(arq["/api/info"].gerado)) ? net : arq;
+    if (!BASE_LOCAL) throw new Error("sem_arquivo");
+  }
+  const k = caminho.split("?")[0];
+  if (k in BASE_LOCAL) return BASE_LOCAL[k];
+  throw new Error("Leitura por foto da etiqueta só funciona no Scanner com servidor.");
+}
+async function api_servidor(caminho, opcoes = {}) {
+  const r = await fetch(caminho, { ...opcoes, headers: { ...(opcoes.headers || {}), "X-Token": TOKEN } });
+  if (r.status === 401) throw new SemAcesso();
+  let corpo = null;
+  try { corpo = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error((corpo && corpo.erro) || "falha"); e.status = r.status; throw e; }
+  return corpo;
+}
+
+function pedirPin(msg) {
+  TOKEN = ""; gravarToken("");
+  $("app").hidden = true; $("carregando").hidden = true; $("sair").hidden = true;
+  $("entrada").hidden = false;
+  $("estado-pin").className = "estado" + (msg ? " err" : "");
+  $("estado-pin").textContent = msg || "";
+  $("pin").value = ""; $("pin").focus();
+}
+
+$("entrada").addEventListener("submit", async e => {
+  e.preventDefault();
+  const st = $("estado-pin");
+  st.className = "estado trab"; st.textContent = "Conferindo…";
+  try {
+    const r = await fetch("/api/entrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: $("pin").value }) });
+    if (r.status === 429) { st.className = "estado err"; st.textContent = "Muitas tentativas erradas. Espere 15 minutos."; return; }
+    if (!r.ok) { st.className = "estado err"; st.textContent = "PIN incorreto. Confira com o setor de Compras."; $("pin").select(); return; }
+    TOKEN = (await r.json()).token; gravarToken(TOKEN);
+    iniciar();
+  } catch { st.className = "estado err"; st.textContent = "Sem conexão com o Scanner. Confira a internet e tente de novo."; }
+});
+
+$("sair").addEventListener("click", () => pedirPin(""));
+
+async function iniciar() {
+  // sem PIN no servidor (config exigir_pin=false) os dados abrem direto; com PIN ligado, o 401 leva à tela do PIN
+  $("entrada").hidden = true; $("carregando").hidden = false;
+  try {
+    const [info, prods, esap] = await Promise.all([api("/api/info"), api("/api/produtos"), api("/api/esap")]);
+    P = prods; IDX = null;
+    porCod = new Map(); porBarras = new Map();
+    P.forEach(p => { porCod.set(p[0], p); if (p[5]) p[5].split(" ").forEach(b => porBarras.set(b, p)); });
+    indexarCaixas();
+    esapPorCod = new Map(esap.map(x => [x.c, x]));
+    ESAP_LISTA = esap;
+    FILIAIS = info.filiais || [];
+    COMPRADORES = info.compradores || {};
+    desenharEtiqueta();
+    api("/api/ia").then(r => { const ok = !!(r && r.ia); $("visor-esap").hidden = !ok; $("dica-esap").hidden = !ok; }).catch(() => {});
+    $("base").textContent = "Base de " + info.gerado + " · " + info.produtos.toLocaleString("pt-BR") + " produtos · " + info.com_barras.toLocaleString("pt-BR") + " com código de barras";
+    // André 30/11: arquivo antigo sem internet fica com a base do dia do envio -> avisa
+    if (dataBase(info.gerado).slice(0, 8) < dataBase(new Date().toLocaleDateString("pt-BR") + " 00:00").slice(0, 8)) {
+      $("base").textContent += " · BASE ANTIGA: conecte à internet ou abra o arquivo mais novo do grupo";
+      $("base").style.color = "#ff6b6b";
+    }
+    $("carregando").hidden = true; $("app").hidden = false; $("sair").hidden = !TOKEN;
+    if (/[#&]ler=1/.test(location.hash)) {                 // veio do botão do arquivo: já abre o leitor ao vivo
+      history.replaceState(null, "", location.pathname + location.search + location.hash.replace(/[#&]ler=1/, ""));
+      abrir("tab-digitar");
+      if (document.readyState !== "complete") await new Promise(ok => addEventListener("load", ok, { once: true }));  // zxing (defer)
+      if (camAoVivo) ligarLeitor();
+      return;
+    }
+    const p = porCod.get("08198");
+    if (p && !$("resultado").children.length) mostrar([{ p, motivo: "Exemplo: etiqueta ESAP de porta balcão 3F 2,10 x 1,50 branca" }], "", true);
+  } catch (err) {
+    if (err instanceof SemAcesso) return pedirPin("O acesso expirou. Digite o PIN de novo.");
+    $("carregando").textContent = "Abra o Scanner pelo arquivo SCANNER CASARAO do grupo e toque em Ligar leitor."
+      + (err && err.message === "sem_arquivo" ? " [" + diagCelular() + "]" : " [detalhe: " + String((err && (err.name + ": " + err.message + " " + String(err.stack || "").split("\n")[1])) || err).slice(0, 200) + "]");
+  }
+}
+
+// ---------- abas ----------
+// André 11/12: Digitar + Escanear viraram uma aba só (Consultar): campo em cima, leitor embaixo, mesmo resultado
+const abas = [["tab-digitar", ["p-digitar", "p-barras"]], ["tab-esap", "p-esap"]];
+function abrir(tab) {
+  if (tab === "tab-barras") tab = "tab-digitar";   // links e arquivos antigos que abriam a aba Escanear
+  abas.forEach(([t, ps]) => { $(t).setAttribute("aria-selected", String(t === tab)); [].concat(ps).forEach(p => { $(p).hidden = t !== tab; }); });
+  try { localStorage.setItem("scanner-aba", tab); } catch {}
+}
+abas.forEach(([t]) => $(t).addEventListener("click", () => abrir(t)));
+$("tab-digitar").addEventListener("click", () => $("q").focus());
+try { const a = localStorage.getItem("scanner-aba"); if (a && $(a)) abrir(a); } catch {}
+document.querySelectorAll(".visor").forEach(v => v.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(v.htmlFor).click(); } }));
+
+// ---------- busca ----------
+// Caixa fechada (pisos e outros) traz o código de 14 dígitos (DUN/GTIN-14): 1 dígito de embalagem + 12 do EAN da
+// unidade + dígito verificador novo. Tira o 1º dígito e recalcula o verificador do EAN-13.
+function eanDaCaixa(d) {
+  if (d.length !== 14) return "";
+  const base = d.slice(1, 13);
+  let s = 0;
+  for (let i = 0; i < 12; i++) s += Number(base[i]) * (i % 2 ? 3 : 1);
+  return base + ((10 - (s % 10)) % 10);
+}
+
+// ---------- base do dia pela internet (André 30/11: "quero que atualize sozinho, mesmo os arquivos antigos", "iOS") ----------
+// base.bin no GitHub = gzip(JSON da base) cifrado com AES-256-GCM (12 bytes de IV + cifra); a chave NUNCA vai ao GitHub:
+// fica no arquivo do grupo e no #k= do link (o # não é enviado ao servidor). publicar_github.cifrar_base gera.
+const dataBase = s => String(s || "").replace(/^(\d+)\/(\d+)\/(\d+) (\d+):(\d+).*$/, "$3$2$1$4$5");
+// André 30/11 ("por que não são todos os telefones que funcionam"): o motivo aparece na tela quando a base não carrega
+function diagCelular() {
+  const f = [];
+  if (!(window.crypto && crypto.subtle)) f.push("navegador sem criptografia (abra no Chrome ou Safari, não no visualizador)");
+  if (!window.DecompressionStream) f.push("navegador antigo (usa a base sem compactar)");
+  if (!navigator.onLine) f.push("sem internet");
+  let k = null; try { k = localStorage.getItem("scanner-k"); } catch {}
+  if (!k && !window.opener) f.push("sem a chave: abra pelo arquivo SCANNER CASARAO mais novo do grupo");
+  return (f.join("; ") || "conferir internet") + " · " + navigator.userAgent.replace(/^Mozilla\/5\.0 \(|\).*$/g, "").slice(0, 60);
+}
+async function baixarBase(chave, url) {
+  try {
+    if (!chave || !(window.crypto && crypto.subtle)) return null;
+    const cru = !window.DecompressionStream;              // iOS < 16.4 e Chrome antigo: base cifrada sem gzip
+    const r = await fetch((cru ? url.replace(/base\.bin$/, "base_cru.bin") : url) + "?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return null;
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const b64 = chave.replace(/-/g, "+").replace(/_/g, "/");
+    const raw = Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+    const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const z = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, k, buf.slice(12));
+    const txt = cru ? new TextDecoder().decode(z) : await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    const b = JSON.parse(txt);
+    return b && b["/api/info"] && Array.isArray(b["/api/produtos"]) ? b : null;
+  } catch { return null; }
+}
+
+// André 30/11 (pátio de piso): p[12] = [piso original do saldão, barras de fora do ERP] (atualizar_base.ligar_pisos).
+// A mesma caixa pode estar em vários códigos (piso normal + saldões) -> o código de barras mostra todos.
+let mesmaCaixa = new Map(), barrasDe = new Map();
+function indexarCaixas() {
+  mesmaCaixa = new Map(); barrasDe = new Map();
+  const juntar = (a, b) => {
+    const g = new Set([...(mesmaCaixa.get(a) || [a]), ...(mesmaCaixa.get(b) || [b])]);
+    g.forEach(c => mesmaCaixa.set(c, g));
+  };
+  P.forEach(p => {
+    const x = Array.isArray(p[12]) ? p[12] : null;
+    if (!x) return;
+    if (x[0] && porCod.has(x[0])) juntar(p[0], x[0]);
+    (x[1] || []).forEach(b => {
+      if (!porBarras.has(b)) porBarras.set(b, p);
+      const dono = porBarras.get(b);
+      if (dono !== p) juntar(p[0], dono[0]);
+    });
+  });
+}
+function comMesmaCaixa(res) {
+  if (res.length !== 1 || !mesmaCaixa.has(res[0].p[0])) return res;
+  const outros = [...mesmaCaixa.get(res[0].p[0])].filter(c => c !== res[0].p[0]).map(c => porCod.get(c)).filter(Boolean)
+    .sort((a, b) => a[1].localeCompare(b[1]));
+  return res.concat(outros.map(p => ({ p, motivo: "Mesma caixa (" + (p[1].toUpperCase().startsWith("SALDAO") ? "saldão" : "piso original") + ")" })));
+}
+
+function buscar(q) {
+  const t = String(q || "").trim();
+  if (soDig(t).length >= 8 && soDig(t).length === t.replace(/[\s.()\]\-A-Za-z]/g, "").length) return comMesmaCaixa(buscarCod(t));
+  return buscarCod(t);
+}
+
+function buscarCod(q) {
+  const t = String(q || "").trim();
+  if (!t) return [];
+  let d = soDig(t);
+  // Código longo da caixa de piso (GS1-128): (01) + GTIN-14 + lote/data... -> fica só o GTIN-14 que vem depois do (01)
+  if (d.length > 14 && /^0[12]/.test(d) &&d.length === t.replace(/[\s.()\]\-A-Za-z]/g, "").length) {
+    const gtin = d.slice(2, 16);
+    const p = porBarras.get(gtin) || porBarras.get(gtin.replace(/^0/, ""));
+    if (p) return [{ p, motivo: "Código longo da caixa: GTIN " + gtin }];
+    const pc = porBarras.get(eanDaCaixa(gtin));
+    if (pc) return [{ p: pc, motivo: "Código longo da caixa: GTIN " + gtin + " (unidade " + eanDaCaixa(gtin) + ")" }];
+    d = gtin.replace(/^0/, "");
+    return [];
+  }
+  if (d && d.length === t.replace(/[\s.-]/g, "").length) {
+    if (d.length >= 8) {
+      const p = porBarras.get(d) || porBarras.get(d.replace(/^0+/, "")) || porBarras.get("0" + d);
+      if (p) return [{ p, motivo: "Código de barras " + d }];
+      const ean = eanDaCaixa(d);
+      const pc = ean && porBarras.get(ean);
+      return pc ? [{ p: pc, motivo: "Código da caixa " + d + " (unidade " + ean + ")" }] : [];
+    }
+    const p = porCod.get(d.padStart(5, "0")) || porCod.get(d) || porCod.get(String(Number(d)));
+    return p ? [{ p, motivo: "Código interno" }] : [];
+  }
+  const tk = norm(t).replace(/(\d+)\s*X\s*(\d+)/g, "$1X$2").split(/[^A-Z0-9+/,]+/).filter(Boolean);
+  const idx = indice(), out = [];
+  for (let i = 0; i < P.length && out.length < 200; i++) if (tk.every(k => idx[i].includes(k))) out.push({ p: P[i] });
+  return out;
+}
+
+function cartao(o, destaque) {
+  const p = o.p;
+  const el = document.createElement("article");
+  el.className = "card" + (destaque ? " top" : "");
+  const cab = document.createElement("div"); cab.className = "cab";
+  const cod = document.createElement("div"); cod.className = "cod"; cod.textContent = "Código";
+  const b = document.createElement("b"); b.textContent = p[0]; cod.append(b);
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "copiar"; btn.textContent = "Copiar";
+  btn.addEventListener("click", () => {
+    const sel = () => { const r = document.createRange(); r.selectNodeContents(b); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+    if (!navigator.clipboard) return sel();
+    navigator.clipboard.writeText(p[0]).then(() => { btn.textContent = "Copiado"; setTimeout(() => btn.textContent = "Copiar", 1400); }).catch(sel);
+  });
+  cab.append(cod, btn); el.append(cab);
+  const nome = document.createElement("div"); nome.className = "nome"; nome.textContent = p[1]; el.append(nome);
+  const pill = document.createElement("span"); pill.className = "pill s-" + (SIT[p[4]] ? p[4] : "x"); pill.textContent = SIT[p[4]] || "Situação não informada"; el.append(pill);
+  // oferta vigente pelo Puxa Oferta (André 27/11): [preço oferta, válida até, promoção, preço normal]
+  // André 27/11: o cartão responde SEMPRE "está na promoção? sim/não", o valor da promoção e os lotes disponíveis para venda
+  const of = Array.isArray(p[10]) ? p[10] : null;
+  const lotesTodos = Array.isArray(p[11]) ? p[11] : [];
+  const lotePromo = lotesTodos.filter(l => l[6]);
+  const resp = document.createElement("div"); resp.className = "respostas";
+  const rPromo = document.createElement("div"); rPromo.className = "resp " + (of || lotePromo.length ? "sim" : "nao");
+  const q1 = document.createElement("span"); q1.className = "perg"; q1.textContent = "Está na promoção?";
+  const a1 = document.createElement("strong"); a1.textContent = of || lotePromo.length ? "SIM" : "NÃO";
+  rPromo.append(q1, a1);
+  if (of) {
+    const v = document.createElement("b"); v.className = "valor"; v.textContent = brl(of[0]);
+    const de = document.createElement("s"); de.textContent = "de " + brl(of[3]);
+    const info = document.createElement("small");
+    info.textContent = (of[1] ? "válida até " + of[1] : "") + (of[2] ? " · " + of[2] : "");
+    rPromo.append(v, de, info);
+  } else if (lotePromo.length) {                        // promoção só por lote: l[6] = [saldo ofertado, preço, válida até]
+    const lp = lotePromo[0][6];
+    if (lp[1]) { const v = document.createElement("b"); v.className = "valor"; v.textContent = brl(lp[1]); rPromo.append(v);
+                 const de = document.createElement("s"); de.textContent = "de " + brl(p[7]); rPromo.append(de); }
+    const info = document.createElement("small");
+    info.textContent = "Promoção por lote (" + lotePromo.map(l => "lote " + (l[1] || l[0])).join(", ") + ")" + (lp[2] ? " · válida até " + lp[2] : "");
+    rPromo.append(info);
+  }
+  const livres = lotesTodos.filter(l => l[5] > 0);
+  const rLote = document.createElement("div"); rLote.className = "resp " + (livres.length ? "sim" : "nao");
+  const q2 = document.createElement("span"); q2.className = "perg"; q2.textContent = "Lotes disponíveis para venda?";
+  const a2 = document.createElement("strong");
+  a2.textContent = livres.length ? livres.length + (livres.length > 1 ? " LOTES" : " LOTE") : "NÃO";
+  rLote.append(q2, a2);
+  const info2 = document.createElement("small");
+  info2.textContent = livres.length ? "Veja a tabela de lotes abaixo (CD)."
+    : lotesTodos.length ? "Os lotes do CD estão todos reservados." : "Sem lote com saldo no CD.";
+  rLote.append(info2);
+  resp.append(rPromo, rLote); el.append(resp);
+  const linhas = [["Marca", p[2] || "—"], ["Preço de venda", brl(p[7])],
+    ["Comprador", (COMPRADORES[p[8]] || [])[0] || p[8] || "—"], ["Código de barras", p[5] ? p[5].split(" ").join(" · ") : "sem cadastro", true]];
+  const ep = esapPorCod.get(p[0]);
+  if (ep && ep.r) linhas.splice(1, 0, ["Ref. ESAP", ep.r, true]);
+  // André 09/12: metragem por pallet da cerâmica - p[13] = [m² por pallet, caixas por pallet, m² por caixa]
+  const pl = Array.isArray(p[13]) ? p[13] : null;
+  if (pl && pl[0]) linhas.splice(2, 0, ["Pallet", pl[0].toLocaleString("pt-BR", {maximumFractionDigits: 2}) + " m²" +
+    (pl[1] ? " · " + pl[1] + " cx" : "") + (pl[2] ? " (" + pl[2].toLocaleString("pt-BR", {minimumFractionDigits: 2}) + " m²/cx)" : "")]);
+  linhas.forEach(([k, v, mono]) => {
+    const l = document.createElement("div"); l.className = "linha";
+    const a = document.createElement("span"); a.textContent = k;
+    const c = document.createElement("span"); c.textContent = v; if (mono) c.className = "mono";
+    l.append(a, c); el.append(l);
+  });
+  // André 30/11: "abra a opção para sabermos o nome do comprador e o WhatsApp para entrar em contato"
+  const cc = COMPRADORES[p[8]];
+  if (cc && cc[1]) {
+    const w = document.createElement("a"); w.className = "zap";
+    w.href = "https://wa.me/" + cc[1] + "?text=" + encodeURIComponent("Olá " + cc[0].split(" ")[0] + ", sobre o código " + p[0] + " - " + p[1] + ": ");
+    w.target = "_blank"; w.rel = "noopener";
+    w.textContent = "Falar com " + cc[0].split(" ")[0] + " no WhatsApp";
+    el.append(w);
+  }
+  // André 04/12 (Word 25°): reportar erro de estoque direto para a fiscal Daiane - filial e estoque do sistema
+  // preenchem sozinhos, a pessoa so digita a quantidade fisica
+  const filR = Array.isArray(p[9]) ? p[9] : [];
+  if (FILIAIS.length) {
+    const rep = document.createElement("details"); rep.className = "reporte";
+    const sm = document.createElement("summary"); sm.textContent = "Reportar erro de estoque"; rep.append(sm);
+    const sel = document.createElement("select");
+    FILIAIS.forEach((nome, i) => { const o = document.createElement("option"); o.value = i; o.textContent = nome; sel.append(o); });
+    const sis = document.createElement("div"); sis.className = "rep-sis";
+    const fis = document.createElement("input"); fis.type = "number"; fis.inputMode = "decimal"; fis.placeholder = "Quantidade física contada";
+    const env = document.createElement("a"); env.className = "zap"; env.target = "_blank"; env.rel = "noopener";
+    env.textContent = "Enviar para a Daiane (fiscal) no WhatsApp";
+    const atualiza = () => {
+      const i = +sel.value, q = filR[i] || 0;
+      sis.textContent = "Estoque no sistema: " + q.toLocaleString("pt-BR") + (p[3] ? " " + p[3] : "");
+      const txt = "Olá Daiane, erro de estoque encontrado pelo Scanner:\n" +
+        "Código " + p[0] + " - " + p[1] + "\nFilial: " + FILIAIS[i] +
+        "\nNo sistema: " + q.toLocaleString("pt-BR") + "\nFísico contado: " + (fis.value || "?");
+      env.href = "https://wa.me/5511952300020?text=" + encodeURIComponent(txt);
+      env.classList.toggle("off", !fis.value);
+    };
+    sel.addEventListener("change", atualiza); fis.addEventListener("input", atualiza);
+    env.addEventListener("click", ev => { if (!fis.value) { ev.preventDefault(); fis.focus(); } });
+    rep.append(sel, sis, fis, env); atualiza(); el.append(rep);
+  }
+  // estoque por filial (André 27/11: "quero que o estoque viesse por filial e não geral")
+  const fil = Array.isArray(p[9]) ? p[9] : [];
+  if (fil.length && FILIAIS.length) {
+    const box = document.createElement("div"); box.className = "filiais";
+    const tit = document.createElement("div"); tit.className = "tit";
+    const t1 = document.createElement("span"); t1.textContent = "Estoque por filial";
+    const t2 = document.createElement("b"); t2.textContent = "total " + qtd(p[6]) + (p[3] ? " " + p[3] : "");
+    tit.append(t1, t2); box.append(tit);
+    FILIAIS.forEach((nome, i) => {
+      const q = fil[i] || 0;
+      const f = document.createElement("div"); f.className = "fil " + (q > 0 ? "tem" : "zero");
+      const n = document.createElement("span"); n.textContent = nome;
+      const v = document.createElement("b"); v.textContent = q.toLocaleString("pt-BR");
+      f.append(n, v); box.append(f);
+    });
+    el.insertBefore(box, el.querySelector(".linha"));
+  }
+  // lotes no CD, com promoção por lote (André 27/11): [interno, lote, tonalidade, disponível, reservado, livre, em promoção]
+  const lotes = (Array.isArray(p[11]) ? p[11] : []).filter(l => l[5] > 0);
+  if (lotes.length) {
+    const box = document.createElement("div"); box.className = "lotes";
+    const tit = document.createElement("div"); tit.className = "tit";
+    const t1 = document.createElement("span"); t1.textContent = "Lotes disponíveis para venda (CD)";
+    const t2 = document.createElement("b"); t2.textContent = lotes.length + (lotes.length > 1 ? " lotes" : " lote");
+    tit.append(t1, t2); box.append(tit);
+    const tab = document.createElement("div"); tab.className = "tab-lotes";
+    ["Lote", "Tonalidade", "Livre", "Reservado"].forEach((h, i) => { const c = document.createElement("span"); c.className = "th" + (i > 1 ? " dir" : ""); c.textContent = h; tab.append(c); });
+    lotes.forEach(l => {
+      const nome = document.createElement("span"); nome.className = "mono"; nome.textContent = l[1] || l[0];
+      const ton = document.createElement("span"); ton.textContent = l[2] || "—";
+      const liv = document.createElement("b"); liv.className = "dir"; liv.textContent = l[5].toLocaleString("pt-BR");
+      const res = document.createElement("span"); res.className = "dir"; res.textContent = l[4] ? l[4].toLocaleString("pt-BR") : "—";
+      tab.append(nome, ton, liv, res);
+      if (l[6]) {
+        const pr = document.createElement("span"); pr.className = "lote-promo";
+        pr.textContent = "Lote em promoção" + (l[6][1] ? " por " + brl(l[6][1]) : "") + (l[6][2] ? " até " + l[6][2] : "");
+        tab.append(pr);
+      }
+    });
+    box.append(tab);
+    el.insertBefore(box, el.querySelector(".linha"));
+  }
+  if (o.motivo) { const m = document.createElement("div"); m.className = "motivo"; m.textContent = o.motivo; el.append(m); }
+  if (ep && ep.dup) { const a = document.createElement("div"); a.className = "alerta"; a.textContent = "Cadastro duplicado com " + ep.dup + ". Confirme com o comprador qual código usar."; el.append(a); }
+  return el;
+}
+
+function mostrar(lista, vazio, destacarPrimeiro) {
+  const box = $("resultado"); box.replaceChildren();
+  if (!lista.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = vazio; box.append(v); return; }
+  const lim = lista.slice(0, 40);
+  lim.forEach((o, i) => box.append(cartao(o, destacarPrimeiro ? i === 0 : lista.length === 1)));
+  if (lista.length > lim.length) { const m = document.createElement("div"); m.className = "mais"; m.textContent = "Mostrando 40 de " + (lista.length >= 200 ? "200 ou mais" : lista.length) + ". Digite mais palavras para filtrar."; box.append(m); }
+}
+
+$("p-digitar").addEventListener("submit", e => {
+  e.preventDefault();
+  const q = $("q").value;
+  mostrar(buscar(q), "Nada encontrado para “" + q.trim() + "”. Confira o número ou tente outras palavras da descrição.");
+  $("q").blur();
+});
+
+// ---------- etiqueta ESAP digital (André 27/11: "construa com código essa opção de digitalização") ----------
+// Cada campo da etiqueta vira um grupo de opções; só aparecem opções que existem no cadastro com o que já foi marcado.
+let ESAP_LISTA = [];
+const marcado = {};
+const CAMPOS = [["t", "Tipo"], ["f", "Folhas"], ["m", "Medida"], ["k", "Cor"], ["g", "Grade"], ["b", "Bandeira"],
+                ["l", "Linha (impressa na etiqueta)"], ["x", "Detalhe"], ["s", "Lado"]];
+const ehPorta = x => String(x.t || "").startsWith("Porta");
+function rotuloMedida(v, porta) {
+  const m = /^(\d+)X(\d+)$/.exec(v || "");
+  if (!m) return v;
+  if (porta) return (m[1] / 100).toFixed(2).replace(".", ",") + " x " + (m[2] / 100).toFixed(2).replace(".", ",");
+  return m[1] + " x " + m[2];
+}
+const confere = (x, ignorar) => Object.entries(marcado).every(([k, v]) => k === ignorar || x[k] === v);
+
+function desenharEtiqueta() {
+  const box = $("facetas"); box.replaceChildren();
+  const cands = ESAP_LISTA.filter(x => confere(x));
+  CAMPOS.forEach(([k, nome]) => {
+    const base = ESAP_LISTA.filter(x => confere(x, k));
+    const cont = new Map();
+    base.forEach(x => { if (x[k]) cont.set(x[k], (cont.get(x[k]) || 0) + 1); });
+    if (!marcado[k] && cont.size < 2) return;                 // campo que não separa mais nada fica escondido
+    if (k !== "t" && !marcado.t && !marcado.m && Object.keys(marcado).length === 0) return;   // começa pelo tipo
+    const porta = base.length && base.every(ehPorta);
+    const grupo = document.createElement("div"); grupo.className = "faceta";
+    const tit = document.createElement("span"); tit.textContent = nome; grupo.append(tit);
+    const ops = document.createElement("div"); ops.className = "opcoes";
+    [...cont.entries()].sort((a, b) => k === "m" ? a[0].localeCompare(b[0], "pt", { numeric: true }) : b[1] - a[1])
+      .forEach(([v, n]) => {
+        const bt = document.createElement("button"); bt.type = "button"; bt.className = "op";
+        bt.setAttribute("aria-pressed", String(marcado[k] === v));
+        bt.append(k === "m" ? rotuloMedida(v, porta) : v);
+        const s = document.createElement("small"); s.textContent = n; bt.append(s);
+        bt.addEventListener("click", () => { if (marcado[k] === v) delete marcado[k]; else marcado[k] = v; desenharEtiqueta(); });
+        ops.append(bt);
+      });
+    grupo.append(ops); box.append(grupo);
+  });
+  const conta = $("etq-conta");
+  if (!Object.keys(marcado).length) {
+    conta.textContent = ESAP_LISTA.length + " produtos ESAP no cadastro. Comece pelo tipo marcado na etiqueta.";
+    if (!$("p-esap").hidden) $("resultado").replaceChildren();
+    return;
+  }
+  conta.textContent = cands.length === 1 ? "Achado: 1 produto." : cands.length + " produtos batem. Continue marcando.";
+  const lista = cands.map(x => porCod.get(x.c) && { p: porCod.get(x.c) }).filter(Boolean);
+  mostrar(lista, "Nenhum produto ESAP ativo com essas marcações. Toque em Limpar e confira a etiqueta.", lista.length === 1);
+}
+$("etq-limpar").addEventListener("click", () => { Object.keys(marcado).forEach(k => delete marcado[k]); desenharEtiqueta(); });
+
+// ---------- fotos ----------
+// reduz a foto para no máximo 1600 px (envio rápido no 4G) e converte em JPEG
+async function jpegReduzido(file, lado = 1600) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+  } catch { return file; }
+}
+
+// a mesma foto girada 90° (barras fotografadas em pé)
+async function girada(file, lado) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  const c = document.createElement("canvas"); c.width = h; c.height = w;
+  const g = c.getContext("2d"); g.translate(h, 0); g.rotate(Math.PI / 2); g.drawImage(bmp, 0, 0, w, h);
+  return await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+}
+
+async function decodificar(file) {
+  if ("BarcodeDetector" in window) {
+    try {
+      const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] });
+      const r = await det.detect(await createImageBitmap(file));
+      if (r.length) return soDig(r[0].rawValue) || r[0].rawValue;
+    } catch {}
+  }
+  if (window.ZXing) {                                        // foto do celular é grande (12 MP+): tenta reduzida, depois girada
+    const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    const tentativas = [() => jpegReduzido(file, 1600), () => jpegReduzido(file, 1000), () => girada(file, 1600), async () => file];
+    for (const t of tentativas) {
+      let url = "";
+      try {
+        url = URL.createObjectURL(await t());
+        const r = await new ZXing.BrowserMultiFormatReader(hints).decodeFromImageUrl(url);
+        if (r && r.getText) return r.getText();
+      } catch {} finally { url && URL.revokeObjectURL(url); }
+    }
+  }
+  return "";
+}
+
+const ERROS = {
+  sem_chave: "A leitura da etiqueta ESAP ainda não está ativada (falta configurar no servidor). Por enquanto, use Digitar com a descrição, por exemplo: vitro 2fl 100x100.",
+  limite: "Muitas leituras na última hora neste aparelho. Espere um pouco.",
+  foto_grande: "A foto ficou grande demais. Tire outra.",
+  recusado: "Não foi possível ler esta foto. Tire outra, só da etiqueta.",
+};
+
+async function lerNoServidor(tipo, file) {
+  const corpo = await jpegReduzido(file);
+  return api("/api/ler?tipo=" + tipo, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: corpo });
+}
+
+function erroLeitura(st, err) {
+  if (err instanceof SemAcesso) return pedirPin("O acesso expirou. Digite o PIN de novo.");
+  st.className = "estado err";
+  st.textContent = ERROS[err && err.message] || "Não foi possível ler agora. Confira a internet e tente de novo.";
+}
+
+function mostrarLido(num, via) {
+  const st = $("estado-barras");
+  const r = buscar(num);
+  st.className = "estado"; st.textContent = "Lido: " + num + (via || "");
+  if (r.length) mostrar(r, "", true);
+  else mostrar([], "O código " + num + " não está cadastrado em nenhum produto ativo do Casarão. Confira o número ou digite o código interno.");
+}
+
+// ---------- leitor ao vivo (André 27/11: "captador de código de barras e não uma foto") ----------
+let fluxo = null, leitorZX = null, lendo = false;
+// câmera ao vivo só em https/localhost de verdade: o arquivo aberto pelo WhatsApp (content:// ou file:// no Android) pode
+// se dizer "seguro", mas a permissão da câmera nunca é concedida e o botão trava (André 28/11) -> nesses casos vai por foto
+const camAoVivo = window.isSecureContext !== false && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+  && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1");
+function pararLeitor() {
+  lendo = false;
+  try { leitorZX && leitorZX.reset(); } catch {}
+  leitorZX = null;
+  if (fluxo) { fluxo.getTracks().forEach(t => t.stop()); fluxo = null; }
+  $("leitor").hidden = true; $("ligar-leitor").hidden = false;
+}
+// André 30/11 (pátio de piso): a caixa tem vários códigos (EAN, GS1-128, ITF-14, etiqueta interna da fábrica). Código
+// lido que não está no cadastro não para o leitor: avisa e continua procurando outro código na mesma caixa.
+let semCadastro = new Set();
+function achou(texto) {
+  const num = soDig(texto) || String(texto || "");
+  if (!num || !lendo || semCadastro.has(num)) return;
+  if (!buscar(num).length) {
+    semCadastro.add(num);
+    const st = $("estado-barras");
+    st.className = "estado trab";
+    st.textContent = "Lido " + [...semCadastro].join(", ") + ": não está no cadastro. Aponte para outro código da caixa (o de 13 números)…";
+    try { navigator.vibrate && navigator.vibrate([40, 60, 40]); } catch {}
+    return;
+  }
+  pararLeitor();
+  try { navigator.vibrate && navigator.vibrate(120); } catch {}
+  mostrarLido(num, "");
+}
+async function ligarLeitor() {
+  const st = $("estado-barras");
+  $("resultado").replaceChildren(); $("previa-barras").hidden = true;
+  if (!camAoVivo) {                                          // arquivo aberto pelo WhatsApp: sem https não há câmera ao vivo
+    st.className = "estado"; st.textContent = "";
+    $("foto-barras").click();                                // abre a câmera do celular (foto) e lê sozinho
+    return;
+  }
+  st.className = "estado trab"; st.textContent = "Abrindo a câmera…";
+  $("ligar-leitor").hidden = true; $("leitor").hidden = false; lendo = true; semCadastro = new Set();
+  const video = $("video");
+  const restr = { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+  try {
+    if ("BarcodeDetector" in window) {                       // Android/Chrome: leitor nativo, mais rápido
+      const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] });
+      fluxo = await navigator.mediaDevices.getUserMedia(restr);
+      video.srcObject = fluxo; await video.play();
+      st.className = "estado trab"; st.textContent = "Aponte para as barras…";
+      const ciclo = async () => {
+        if (!lendo) return;
+        try {                                                // vários códigos no quadro: fica com o que está no cadastro
+          const r = await det.detect(video);
+          if (r.length) achou((r.find(x => buscar(soDig(x.rawValue)).length) || r[0]).rawValue);
+        } catch {}
+        if (lendo) setTimeout(ciclo, 50);
+      };
+      ciclo();
+    } else if (window.ZXing) {                               // iPhone e demais: ZXing quadro a quadro
+      // 28/11: o decodeFromConstraints da biblioteca abria a câmera e não lia nada (teste com câmera simulada);
+      // a leitura do quadro pelo canvas lê -> ciclo próprio, ~5 quadros por segundo
+      fluxo = await navigator.mediaDevices.getUserMedia(restr);
+      video.srcObject = fluxo; await video.play();
+      const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      const mf = new ZXing.MultiFormatReader(); mf.setHints(hints);
+      const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+      st.className = "estado trab"; st.textContent = "Aponte para as barras…";
+      let n = 0;
+      const ciclo = () => {                                  // André 28/11: "quero velocidade" -> faixa da mira, 12 quadros/s
+        if (!lendo) return;
+        const vw = video.videoWidth, vh = video.videoHeight;
+        if (vw) {
+          const cheio = ++n % 4 === 0;                       // a cada 4 quadros lê a imagem inteira (barras fora da mira)
+          const sy = cheio ? 0 : Math.round(vh * 0.3), sh = cheio ? vh : Math.round(vh * 0.4);
+          const k = Math.min(1, 800 / vw);
+          c.width = Math.round(vw * k); c.height = Math.round(sh * k);
+          g.drawImage(video, 0, sy, vw, sh, 0, 0, c.width, c.height);
+          try {
+            const r = mf.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c))));
+            if (r) achou(r.getText());
+          } catch {}
+        }
+        if (lendo) setTimeout(ciclo, 80);
+      };
+      ciclo();
+    } else {
+      throw new Error("sem leitor");
+    }
+  } catch (err) {
+    pararLeitor();
+    modoFoto();                                              // André 28/11: câmera ao vivo negada -> o próximo toque abre a câmera de foto
+    st.className = "estado err";
+    st.textContent = "A câmera ao vivo não abriu neste navegador. Toque em “Fotografar código de barras”: a câmera do celular abre para a foto.";
+  }
+}
+$("ligar-leitor").addEventListener("click", ligarLeitor);
+// André 28/11: no arquivo do grupo a câmera ao vivo fica travada (navegador só libera em https) -> o botão vira foto
+function modoFoto() {                                      // label nativo ligado ao input: o toque abre a câmera sem depender de JS
+  const bt = $("ligar-leitor");
+  if (bt.tagName === "LABEL") return;
+  const lb = document.createElement("label");
+  lb.className = bt.className; lb.htmlFor = "foto-barras"; lb.tabIndex = 0; lb.innerHTML = bt.innerHTML;
+  lb.querySelector("strong").textContent = "Fotografar código de barras";
+  lb.querySelector("small").textContent = "A câmera do celular abre. Tire a foto das barras, bem de perto, e o código é lido sozinho.";
+  bt.replaceWith(lb); lb.id = "ligar-leitor";
+  document.querySelector("label.foto-alt").hidden = true;
+}
+// André 28/11: no arquivo do grupo (sem https) o botão abre o leitor ao vivo no endereço seguro (LINK_LEITOR, posto pelo
+// gerar_arquivo); sem esse endereço, cai na foto
+// André 28/11 ("não gostei do leitor em outra janela, deixe o antigo que abre na mesma página"): a página https (sem
+// nenhum dado no GitHub) pede a base a este arquivo e recebe só na memória; dali em diante câmera + resultado na mesma tela
+function modoLink() {
+  const bt = $("ligar-leitor"), nv = bt.cloneNode(true);
+  bt.replaceWith(nv);
+  nv.addEventListener("click", () => {
+    const st = $("estado-barras"); st.className = "estado trab"; st.textContent = "Abrindo o leitor…";
+    // ?v= fura o cache (o celular abria a versão velha da página)
+    if (!window.open(LINK_LEITOR + "?v=" + Date.now() + "#ler=1" + (typeof CHAVE_BASE === "string" ? "&k=" + CHAVE_BASE : ""), "_blank")) { st.className = "estado err"; st.textContent = "O navegador bloqueou o leitor. Toque de novo."; }
+  });
+  window.addEventListener("message", e => {
+    if (e.data && e.data.scannerPronto && e.source) e.source.postMessage({ scannerBase: BASE_LOCAL }, "*");
+  });
+  document.querySelector("label.foto-alt").hidden = true;
+}
+if (!camAoVivo) { if (typeof LINK_LEITOR === "string" && LINK_LEITOR) modoLink(); else modoFoto(); }
+$("parar-leitor").addEventListener("click", () => { pararLeitor(); $("estado-barras").textContent = ""; });
+abas.forEach(([t]) => $(t).addEventListener("click", () => { if (t !== "tab-digitar" && lendo) pararLeitor(); }));
+document.addEventListener("visibilitychange", () => { if (document.hidden && lendo) pararLeitor(); });
+
+// ---------- foto das barras (reserva, quando a câmera ao vivo não abre) ----------
+$("foto-barras").addEventListener("change", async e => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  if (lendo) pararLeitor();
+  $("previa-barras").hidden = false; $("mini-barras").src = URL.createObjectURL(file);
+  const st = $("estado-barras"); st.className = "estado trab"; st.textContent = "Lendo as barras…";
+  $("resultado").replaceChildren();
+  try {
+    let num = await decodificar(file), via = "";
+    if (!num) {
+      st.textContent = "Barras difíceis de ler. Lendo os números da foto…";
+      try { num = soDig((await lerNoServidor("barras", file)).numero); via = " (pelos números impressos)"; }
+      catch (err) { if (err instanceof SemAcesso) throw err; num = ""; }
+    }
+    if (!num) { st.className = "estado err"; st.textContent = "Não consegui ler o código. Use o leitor ao vivo, ou tire outra foto mais perto, com luz e sem reflexo. Também dá para digitar os números."; return; }
+    mostrarLido(num, via);
+  } catch (err) { erroLeitura(st, err); } finally { e.target.value = ""; }
+});
+
+$("foto-esap").addEventListener("change", async e => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  $("previa-esap").hidden = false; $("mini-esap").src = URL.createObjectURL(file);
+  const st = $("estado-esap"); st.className = "estado trab"; st.textContent = "Lendo a etiqueta… (até 30 segundos)";
+  $("leitura").hidden = true; $("resultado").replaceChildren();
+  try {
+    const num = await decodificar(file);
+    if (num && buscar(num).length) { st.className = "estado"; st.textContent = "Código de barras lido: " + num; mostrar(buscar(num), "", true); return; }
+    const res = await lerNoServidor("etiqueta", file);
+    const L = (res && res.leitura) || {};
+    const chips = [L.tipo, L.folhas && L.folhas + " folhas", L.medida, L.cor, L.grade && "grade " + L.grade, L.linha].filter(Boolean);
+    const lb = $("leitura"); lb.replaceChildren();
+    chips.forEach(t => { const c = document.createElement("span"); c.className = "chip"; c.textContent = String(t); lb.append(c); });
+    lb.hidden = !chips.length;
+    if (res.barras && buscar(soDig(res.barras)).length) { st.className = "estado"; st.textContent = "Código de barras na etiqueta: " + soDig(res.barras); mostrar(buscar(soDig(res.barras)), "", true); return; }
+    const cands = (Array.isArray(res.candidatos) ? res.candidatos : []).map(c => {
+      const k = String(c.codigo || "").trim();
+      const p = porCod.get(k) || porCod.get(k.padStart(5, "0"));
+      return p && { p, conf: String(c.confianca || ""), motivo: (c.confianca ? "Confiança " + c.confianca + ". " : "") + String(c.motivo || "") };
+    }).filter(Boolean);
+    if (!cands.length) {
+      st.className = "estado err";
+      st.textContent = res.legivel === false ? "Não deu para ler a etiqueta. " + String(res.falta || "Tire outra foto mais perto e com luz.") : "Etiqueta lida, mas nenhum produto ESAP ativo bate com essas marcações.";
+      return;
+    }
+    st.className = "estado"; st.textContent = "Etiqueta lida. Confira o código.";
+    mostrar(cands, "", cands[0].conf === "alta");
+  } catch (err) { erroLeitura(st, err); } finally { e.target.value = ""; }
+});
+
+iniciar();
+</script>
+</body>
+</html>
